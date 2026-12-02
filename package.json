@@ -1,0 +1,27 @@
+{
+  "name": "app-folio",
+  "version": "1.0.0",
+  "name": "app-folio",
+  "productName": "AppFolio",
+  "description": "A rich, feature-packed file explorer built with Electron",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "test": "node --test test/*.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/uffanahmed/app-folio.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/uffanahmed/app-folio/issues"
+  },
+  "homepage": "https://github.com/uffanahmed/app-folio#readme",
+  "devDependencies": {
+    "electron": "^45.6.0"
+  }
+}

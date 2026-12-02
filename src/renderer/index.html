@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self'; img-src 'self' data:; script-src 'self'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AppFolio</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app" id="app">
+      <header class="toolbar">
+        <div class="nav-buttons">
+          <button id="btn-back" title="Back (⌘[)" disabled>&#8592;</button>
+          <button id="btn-forward" title="Forward (⌘])" disabled>&#8594;</button>
+          <button id="btn-up" title="Enclosing folder (⌘↑)">&#8593;</button>
+        </div>
+        <form class="address-form" id="address-form" autocomplete="off">
+          <input
+            id="address"
+            class="address"
+            type="text"
+            spellcheck="false"
+            placeholder="Enter a folder path, e.g. /Users/you/Documents"
+            title="Current path — type a path and press Enter"
+          />
+        </form>
+        <div class="segmented" id="view-modes" role="group" aria-label="View mode">
+          <button data-view="list" title="List view (⌘1)">&#9776;</button>
+          <button data-view="icons" title="Icon view (⌘2)">&#9638;</button>
+          <button data-view="thumbnails" title="Thumbnail view (⌘3)">&#9707;</button>
+        </div>
+        <select id="thumb-size" class="thumb-size" title="Thumbnail size" hidden>
+          <option value="64">Small (64 px)</option>
+          <option value="96">Medium (96 px)</option>
+          <option value="128">Large (128 px)</option>
+          <option value="192">Huge (192 px)</option>
+          <option value="256">Extra Large (256 px)</option>
+        </select>
+        <div class="toolbar-actions">
+          <button id="btn-hidden" title="Toggle hidden files (⌘⇧.)">Hidden</button>
+          <button id="btn-refresh" title="Refresh (⌘R)">&#8635;</button>
+        </div>
+      </header>
+
+      <div class="body">
+        <aside class="sidebar" id="sidebar">
+          <h3>Favorites</h3>
+          <ul id="favorites"></ul>
+        </aside>
+
+        <main class="content" id="content">
+          <div class="list-header" id="list-header">
+            <button data-sort="name">Name</button>
+            <button data-sort="modifiedMs">Modified</button>
+            <button data-sort="size">Size</button>
+          </div>
+          <ul class="file-list view-list" id="file-list"></ul>
+          <div class="empty" id="empty" hidden>This folder is empty.</div>
+          <div class="error" id="error" hidden></div>
+        </main>
+      </div>
+
+      <footer class="statusbar">
+        <span id="status"></span>
+      </footer>
+    </div>
+    <script src="app.js"></script>
+  </body>
+</html>
