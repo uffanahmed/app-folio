@@ -7,6 +7,33 @@ const MAX_SIZE = 512;
 
 const cache = new Map();
 
+// Electron 4x on macOS 26 crashes (SIGTRAP) when many QuickLook/IconServices calls run at once,
+// so native preview calls are queued and capped.
+const MAX_NATIVE_CALLS = 2;
+const pending = [];
+let running = 0;
+
+function runNative(task) {
+  return new Promise((resolve, reject) => {
+    pending.push({ task, resolve, reject });
+    drain();
+  });
+}
+
+function drain() {
+  while (running < MAX_NATIVE_CALLS && pending.length > 0) {
+    const { task, resolve, reject } = pending.shift();
+    running += 1;
+    Promise.resolve()
+      .then(task)
+      .then(resolve, reject)
+      .finally(() => {
+        running -= 1;
+        drain();
+      });
+  }
+}
+
 // Map keeps insertion order, so deleting the first key evicts the oldest entry.
 function remember(key, value) {
   cache.set(key, value);
@@ -24,7 +51,9 @@ async function getThumbnail(filePath, size) {
   if (cache.has(key)) return cache.get(key);
 
   try {
-    const image = await nativeImage.createThumbnailFromPath(filePath, { width: px, height: px });
+    const image = await runNative(() =>
+      nativeImage.createThumbnailFromPath(filePath, { width: px, height: px }),
+    );
     return remember(key, image.isEmpty() ? null : image.toDataURL());
   } catch {
     return remember(key, null);
@@ -36,7 +65,7 @@ async function getIcon(filePath) {
   if (cache.has(key)) return cache.get(key);
 
   try {
-    const image = await app.getFileIcon(filePath, { size: 'large' });
+    const image = await runNative(() => app.getFileIcon(filePath, { size: 'large' }));
     return remember(key, image.isEmpty() ? null : image.toDataURL());
   } catch {
     return remember(key, null);
