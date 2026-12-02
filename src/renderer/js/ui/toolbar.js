@@ -1,0 +1,22 @@
+import { el } from '../dom.js';
+import { state } from '../state.js';
+import { parentOf } from '../utils/format.js';
+import { updateSidebarActive } from './sidebar.js';
+
+export const renderToolbar = () => {
+  if (document.activeElement !== el.address) el.address.value = state.path;
+  el.back.disabled = state.historyIndex <= 0;
+  el.forward.disabled = state.historyIndex >= state.history.length - 1;
+  el.up.disabled = parentOf(state.path) === state.path;
+  el.hidden.classList.toggle('active', state.showHidden);
+  el.viewButtons.forEach((btn) => btn.classList.toggle('active', btn.dataset.view === state.viewMode));
+  el.thumbSize.hidden = state.viewMode !== 'thumbnails';
+  el.thumbSize.value = String(state.thumbSize);
+  el.listHeader.hidden = state.viewMode !== 'list';
+  el.sortButtons.forEach((btn) => {
+    const isActive = btn.dataset.sort === state.sortKey;
+    btn.classList.toggle('sorted', isActive);
+    btn.classList.toggle('desc', isActive && state.sortDesc);
+  });
+  updateSidebarActive();
+};

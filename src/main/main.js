@@ -1,9 +1,17 @@
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { spawn } = require('node:child_process');
-const { app, BrowserWindow, shell, Menu, ipcMain, dialog, clipboard } = require('electron');
+const { app, BrowserWindow, shell, Menu, ipcMain, dialog, clipboard, protocol, net } = require('electron');
 const fileService = require('./file-service');
 
 const isDev = process.argv.includes('--dev');
+const RENDERER_DIR = path.join(__dirname, '..', 'renderer');
+
+// The renderer uses ES modules, which browsers refuse to load over file://.
+// A privileged app:// scheme serves them with a real origin.
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+]);
 
 // Cut/copy state lives here because Electron's clipboard can't hold file references.
 let fileClipboard = null; // { mode: 'copy' | 'cut', paths: string[] }
@@ -26,7 +34,7 @@ function createWindow() {
     },
   });
 
-  win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  win.loadURL('app://renderer/index.html');
 
   if (isDev) {
     win.webContents.openDevTools({ mode: 'detach' });
@@ -230,6 +238,16 @@ function registerIpc() {
 }
 
 app.whenReady().then(() => {
+  protocol.handle('app', (request) => {
+    const { pathname } = new URL(request.url);
+    const relative = decodeURIComponent(pathname === '/' ? '/index.html' : pathname);
+    const file = path.resolve(RENDERER_DIR, `.${relative}`);
+    if (!file.startsWith(RENDERER_DIR + path.sep)) {
+      return new Response('Forbidden', { status: 403 });
+    }
+    return net.fetch(pathToFileURL(file).toString());
+  });
+
   registerIpc();
 
   let lastFocused = null;

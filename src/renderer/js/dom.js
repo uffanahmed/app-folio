@@ -1,0 +1,21 @@
+// Module scripts are deferred, so the DOM is ready when this file runs.
+export const el = {
+  back: document.getElementById('btn-back'),
+  forward: document.getElementById('btn-forward'),
+  up: document.getElementById('btn-up'),
+  refresh: document.getElementById('btn-refresh'),
+  hidden: document.getElementById('btn-hidden'),
+  addressForm: document.getElementById('address-form'),
+  address: document.getElementById('address'),
+  viewButtons: document.querySelectorAll('[data-view]'),
+  thumbSize: document.getElementById('thumb-size'),
+  sidebar: document.getElementById('sidebar'),
+  favorites: document.getElementById('favorites'),
+  content: document.getElementById('content'),
+  listHeader: document.getElementById('list-header'),
+  list: document.getElementById('file-list'),
+  empty: document.getElementById('empty'),
+  error: document.getElementById('error'),
+  status: document.getElementById('status'),
+  sortButtons: document.querySelectorAll('[data-sort]'),
+};
