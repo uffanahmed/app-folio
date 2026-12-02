@@ -13,36 +13,46 @@
   <body>
     <div class="app" id="app">
       <header class="toolbar">
-        <div class="nav-buttons">
-          <button id="btn-back" title="Back (⌘[)" disabled>&#8592;</button>
-          <button id="btn-forward" title="Forward (⌘])" disabled>&#8594;</button>
-          <button id="btn-up" title="Enclosing folder (⌘↑)">&#8593;</button>
+        <div class="toolbar-row">
+          <div class="nav-buttons">
+            <button id="btn-sidebar" class="icon-btn" data-icon="sidebar" title="Toggle sidebar" aria-label="Toggle sidebar"></button>
+            <button id="btn-back" class="icon-btn" data-icon="back" title="Back (⌘[)" aria-label="Back" disabled></button>
+            <button id="btn-forward" class="icon-btn" data-icon="forward" title="Forward (⌘])" aria-label="Forward" disabled></button>
+          </div>
+          <h1 class="folder-title" id="folder-title"></h1>
+          <div class="toolbar-group">
+            <div class="segmented" id="view-modes" role="group" aria-label="View mode">
+              <button data-view="list" class="icon-btn" data-icon="list" title="List view (⌘1)" aria-label="List view"></button>
+              <button data-view="icons" class="icon-btn" data-icon="icons" title="Icon view (⌘2)" aria-label="Icon view"></button>
+              <button data-view="thumbnails" class="icon-btn" data-icon="thumbnails" title="Thumbnail view (⌘3)" aria-label="Thumbnail view"></button>
+            </div>
+            <select id="thumb-size" class="thumb-size" title="Thumbnail size" hidden>
+              <option value="64">Small (64 px)</option>
+              <option value="96">Medium (96 px)</option>
+              <option value="128">Large (128 px)</option>
+              <option value="192">Huge (192 px)</option>
+              <option value="256">Extra Large (256 px)</option>
+            </select>
+            <button id="btn-new-folder" class="icon-btn" data-icon="newFolder" title="New folder" aria-label="New folder"></button>
+            <button id="btn-hidden" class="icon-btn" data-icon="eye" title="Toggle hidden files (⌘⇧.)" aria-label="Toggle hidden files"></button>
+            <button id="btn-refresh" class="icon-btn" data-icon="refresh" title="Refresh (⌘R)" aria-label="Refresh"></button>
+          </div>
         </div>
-        <form class="address-form" id="address-form" autocomplete="off">
-          <input
-            id="address"
-            class="address"
-            type="text"
-            spellcheck="false"
-            placeholder="Enter a folder path, e.g. /Users/you/Documents"
-            title="Current path — type a path and press Enter"
-          />
-        </form>
-        <div class="segmented" id="view-modes" role="group" aria-label="View mode">
-          <button data-view="list" title="List view (⌘1)">&#9776;</button>
-          <button data-view="icons" title="Icon view (⌘2)">&#9638;</button>
-          <button data-view="thumbnails" title="Thumbnail view (⌘3)">&#9707;</button>
-        </div>
-        <select id="thumb-size" class="thumb-size" title="Thumbnail size" hidden>
-          <option value="64">Small (64 px)</option>
-          <option value="96">Medium (96 px)</option>
-          <option value="128">Large (128 px)</option>
-          <option value="192">Huge (192 px)</option>
-          <option value="256">Extra Large (256 px)</option>
-        </select>
-        <div class="toolbar-actions">
-          <button id="btn-hidden" title="Toggle hidden files (⌘⇧.)">Hidden</button>
-          <button id="btn-refresh" title="Refresh (⌘R)">&#8635;</button>
+        <div class="pathbar" id="pathbar">
+          <button id="btn-home" class="icon-btn" data-icon="home" title="Home" aria-label="Home"></button>
+          <button id="btn-up" class="icon-btn" data-icon="up" title="Enclosing folder (⌘↑)" aria-label="Enclosing folder"></button>
+          <nav class="breadcrumb" id="breadcrumb" aria-label="Current path"></nav>
+          <form class="address-form" id="address-form" autocomplete="off" hidden>
+            <input
+              id="address"
+              class="address"
+              type="text"
+              spellcheck="false"
+              placeholder="Enter a folder path, e.g. /Users/you/Documents"
+              title="Type a path and press Enter"
+            />
+          </form>
+          <button id="btn-edit-path" class="icon-btn" data-icon="pencil" title="Edit path" aria-label="Edit path"></button>
         </div>
       </header>
 

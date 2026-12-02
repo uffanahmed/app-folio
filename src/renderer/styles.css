@@ -62,16 +62,107 @@ button:disabled {
 /* Leave room for macOS traffic lights in the hidden-inset title bar. */
 .toolbar {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
-  padding: 8px 12px 8px 80px;
+  padding: 8px 12px 10px;
   background: var(--panel);
   border-bottom: 1px solid var(--border);
   -webkit-app-region: drag;
 }
 
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding-left: 68px;
+}
+
 .toolbar button {
   -webkit-app-region: no-drag;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 6px;
+}
+
+.icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.folder-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.pathbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  -webkit-app-region: no-drag;
+}
+
+.pathbar.editing {
+  border-color: var(--accent);
+}
+
+.breadcrumb {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-app-region: no-drag;
+}
+
+.breadcrumb::-webkit-scrollbar {
+  display: none;
+}
+
+.crumb {
+  flex: none;
+  padding: 3px 6px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.crumb.current {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.crumb-sep {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+.crumb-sep .icon {
+  width: 12px;
+  height: 12px;
 }
 
 .address-form {
@@ -85,20 +176,15 @@ button:disabled {
   width: 100%;
   min-width: 0;
   color: var(--text);
-  background: var(--bg);
-  border: 1px solid transparent;
-  border-radius: 6px;
-  padding: 4px 10px;
+  background: transparent;
+  border: 0;
+  padding: 4px 6px;
   font: inherit;
   outline: none;
 }
 
-.address:focus {
-  border-color: var(--accent);
-}
-
 .address.invalid {
-  border-color: #f48771;
+  color: #f48771;
 }
 
 .segmented {
@@ -129,10 +215,15 @@ button:disabled {
   -webkit-app-region: no-drag;
 }
 
-.toolbar-actions,
+.toolbar-group,
 .nav-buttons {
   display: flex;
+  align-items: center;
   gap: 4px;
+}
+
+.toolbar-group {
+  flex: none;
 }
 
 .body {

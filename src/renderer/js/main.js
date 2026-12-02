@@ -4,15 +4,20 @@ import { state } from './state.js';
 import { navigate, goBack, goForward, goUp, refresh, toggleHidden } from './navigation.js';
 import { renderSidebar, toggleSidebar } from './ui/sidebar.js';
 import { setViewMode, setThumbSize, sortBy } from './ui/view-options.js';
-import { initAddressBar } from './ui/address-bar.js';
+import { initAddressBar, startEditing } from './ui/address-bar.js';
+import { mountIcons } from './ui/icons.js';
 import { initKeyboard } from './events/keyboard.js';
 import { initListEvents } from './events/list-events.js';
 import { runAction, newFolder } from './actions.js';
 
 const bindToolbar = () => {
+  el.sidebarButton.addEventListener('click', toggleSidebar);
   el.back.addEventListener('click', goBack);
   el.forward.addEventListener('click', goForward);
   el.up.addEventListener('click', goUp);
+  el.homeButton.addEventListener('click', async () => navigate(state.home));
+  el.newFolderButton.addEventListener('click', newFolder);
+  el.editPathButton.addEventListener('click', startEditing);
   el.refresh.addEventListener('click', refresh);
   el.hidden.addEventListener('click', toggleHidden);
   el.sortButtons.forEach((btn) => btn.addEventListener('click', () => sortBy(btn.dataset.sort)));
@@ -36,13 +41,11 @@ const bindMenu = () => {
   api.onMenu('menu:copy', () => runAction('copy'));
   api.onMenu('menu:paste', () => runAction('paste'));
   api.onMenu('menu:select-all', () => runAction('selectAll'));
-  api.onMenu('menu:focus-address', () => {
-    el.address.focus();
-    el.address.select();
-  });
+  api.onMenu('menu:focus-address', startEditing);
 };
 
 const init = async () => {
+  mountIcons();
   state.home = await api.home();
   initAddressBar();
   initKeyboard();
