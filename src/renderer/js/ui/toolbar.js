@@ -14,6 +14,7 @@ export const renderToolbar = () => {
   el.viewButtons.forEach((btn) => btn.classList.toggle('active', btn.dataset.view === state.viewMode));
   el.thumbSize.hidden = state.viewMode !== 'thumbnails';
   el.thumbSize.value = String(state.thumbSize);
+  document.documentElement.style.setProperty('--thumb', `${state.thumbSize}px`);
   el.listHeader.hidden = state.viewMode !== 'list';
   el.sortButtons.forEach((btn) => {
     const isActive = btn.dataset.sort === state.sortKey;

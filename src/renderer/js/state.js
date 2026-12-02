@@ -13,6 +13,7 @@ export const state = {
   byPath: new Map(),
   selected: new Set(),
   anchor: null,
+  cursor: null,
   sortKey: 'name',
   sortDesc: false,
   showHidden: false,

@@ -3,23 +3,14 @@ import { state, sortOptions } from '../state.js';
 import { formatDate, formatSize } from '../utils/format.js';
 import { sortEntries } from '../utils/sort.js';
 import { updateStatusBar } from '../ui/status.js';
-import { applyPreview } from './previews.js';
+import { createGlyph, createPreview } from './previews.js';
 
 const createItem = (entry) => {
   const li = document.createElement('li');
   li.dataset.path = entry.path;
 
-  const glyph = document.createElement('span');
-  glyph.className = 'glyph';
-  glyph.textContent = entry.isDirectory ? '📁' : '📄';
-
-  const img = document.createElement('img');
-  img.className = 'preview';
-  img.alt = '';
-  img.draggable = false;
-  img.loading = 'lazy';
-  img.hidden = true;
-  img.onerror = () => applyPreview(li);
+  const glyph = createGlyph(entry);
+  const preview = createPreview(li, entry);
 
   const name = document.createElement('span');
   name.className = 'name';
@@ -28,7 +19,7 @@ const createItem = (entry) => {
   if (state.viewMode === 'list') {
     const nameCell = document.createElement('span');
     nameCell.className = 'name-cell';
-    nameCell.append(glyph, img, name);
+    nameCell.append(glyph, ...(preview ? [preview] : []), name);
 
     const modified = document.createElement('span');
     modified.className = 'meta';
@@ -42,7 +33,7 @@ const createItem = (entry) => {
   } else {
     const frame = document.createElement('div');
     frame.className = 'tile-frame';
-    frame.append(glyph, img);
+    frame.append(glyph, ...(preview ? [preview] : []));
     li.append(frame, name);
   }
   return li;
@@ -60,5 +51,4 @@ export const renderList = () => {
   el.empty.hidden = state.entries.length > 0;
   updateSelectionClasses();
   updateStatusBar();
-  el.list.querySelectorAll('li[data-path]').forEach(applyPreview);
 };

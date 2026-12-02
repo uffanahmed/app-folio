@@ -8,6 +8,7 @@ import { initAddressBar, startEditing } from './ui/address-bar.js';
 import { mountIcons } from './ui/icons.js';
 import { initKeyboard } from './events/keyboard.js';
 import { initListEvents } from './events/list-events.js';
+import { initQuickLook } from './ui/quick-look.js';
 import { runAction, newFolder } from './actions.js';
 
 const bindToolbar = () => {
@@ -49,6 +50,7 @@ const init = async () => {
   state.home = await api.home();
   initAddressBar();
   initKeyboard();
+  initQuickLook();
   initListEvents();
   bindToolbar();
   bindMenu();

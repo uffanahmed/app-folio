@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; style-src 'self'; img-src 'self' file:; script-src 'self'"
+      content="default-src 'self'; style-src 'self'; img-src 'self' media:; media-src 'self' media:; frame-src media:; script-src 'self'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AppFolio</title>
@@ -72,6 +72,17 @@
           <div class="empty" id="empty" hidden>This folder is empty.</div>
           <div class="error" id="error" hidden></div>
         </main>
+      </div>
+
+      <div class="quick-look" id="quick-look" hidden>
+        <div class="quick-look-bar">
+          <span class="quick-look-title" id="quick-look-title"></span>
+          <div class="quick-look-actions">
+            <button id="quick-look-open" class="icon-btn" data-icon="external" title="Open with default app" aria-label="Open with default app"></button>
+            <button id="quick-look-close" class="icon-btn" data-icon="close" title="Close (Space or Esc)" aria-label="Close Quick Look"></button>
+          </div>
+        </div>
+        <div class="quick-look-body" id="quick-look-body"></div>
       </div>
 
       <footer class="statusbar">

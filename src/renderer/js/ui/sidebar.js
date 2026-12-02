@@ -1,6 +1,17 @@
 import { el } from '../dom.js';
 import { api } from '../api.js';
 import { state } from '../state.js';
+import { svg } from './icons.js';
+
+const ICON_FOR_FAVORITE = {
+  Home: 'home',
+  Desktop: 'desktop',
+  Documents: 'document',
+  Downloads: 'download',
+  Pictures: 'picture',
+  Music: 'music',
+  Movies: 'movie',
+};
 
 export const updateSidebarActive = () => {
   el.favorites.querySelectorAll('li').forEach((li) => {
@@ -8,18 +19,27 @@ export const updateSidebarActive = () => {
   });
 };
 
+const createFavoriteItem = (fav, onSelect) => {
+  const li = document.createElement('li');
+  li.title = fav.path;
+  li.dataset.path = fav.path;
+
+  const icon = document.createElement('span');
+  icon.className = 'side-icon';
+  icon.innerHTML = svg(ICON_FOR_FAVORITE[fav.name] ?? 'folder');
+
+  const label = document.createElement('span');
+  label.className = 'side-label';
+  label.textContent = fav.name;
+
+  li.append(icon, label);
+  li.addEventListener('click', () => onSelect(fav.path));
+  return li;
+};
+
 export const renderSidebar = async (onSelect) => {
   const favorites = await api.favorites();
-  el.favorites.replaceChildren(
-    ...favorites.map((fav) => {
-      const li = document.createElement('li');
-      li.textContent = fav.name;
-      li.title = fav.path;
-      li.dataset.path = fav.path;
-      li.addEventListener('click', () => onSelect(fav.path));
-      return li;
-    }),
-  );
+  el.favorites.replaceChildren(...favorites.map((fav) => createFavoriteItem(fav, onSelect)));
   updateSidebarActive();
 };
 

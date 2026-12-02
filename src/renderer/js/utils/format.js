@@ -17,6 +17,3 @@ export const parentOf = (p) => {
   const idx = trimmed.lastIndexOf('/');
   return idx <= 0 ? '/' : trimmed.slice(0, idx);
 };
-
-// Encodes each segment so names with spaces, #, or ? resolve as file URLs.
-export const fileUrl = (filePath) => 'file://' + filePath.split('/').map(encodeURIComponent).join('/');
