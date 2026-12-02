@@ -320,6 +320,17 @@ button:disabled {
   object-fit: contain;
 }
 
+.glyph {
+  flex: none;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.view-icons .glyph,
+.view-thumbnails .glyph {
+  font-size: 36px;
+}
+
 .view-icons .name,
 .view-thumbnails .name {
   max-width: 100%;

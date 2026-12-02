@@ -13,8 +13,6 @@ contextBridge.exposeInMainWorld('folio', {
   pickFolder: () => ipcRenderer.invoke('dialog:pickFolder'),
   rename: (targetPath, newName) => ipcRenderer.invoke('fs:rename', targetPath, newName),
   duplicate: (paths) => ipcRenderer.invoke('fs:duplicate', paths),
-  thumbnail: (targetPath, size) => ipcRenderer.invoke('fs:thumbnail', targetPath, size),
-  icon: (targetPath) => ipcRenderer.invoke('fs:icon', targetPath),
   setClipboard: (mode, paths) => ipcRenderer.invoke('clipboard:set', mode, paths),
   paste: (destDir) => ipcRenderer.invoke('clipboard:paste', destDir),
   showContextMenu: (payload) => ipcRenderer.send('context:show', payload),

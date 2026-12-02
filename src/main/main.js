@@ -2,7 +2,6 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { app, BrowserWindow, shell, Menu, ipcMain, dialog, clipboard } = require('electron');
 const fileService = require('./file-service');
-const previews = require('./previews');
 
 const isDev = process.argv.includes('--dev');
 
@@ -186,10 +185,6 @@ function registerIpc() {
   ipcMain.handle('fs:trash', (_event, targetPath) => shell.trashItem(targetPath));
   ipcMain.handle('fs:mkdir', (_event, dirPath) => fileService.createFolder(dirPath));
   ipcMain.handle('fs:rename', (_event, targetPath, newName) => fileService.renameEntry(targetPath, newName));
-  ipcMain.handle('fs:thumbnail', (_event, targetPath, size) =>
-    previews.getThumbnail(targetPath, size).catch(() => null),
-  );
-  ipcMain.handle('fs:icon', (_event, targetPath) => previews.getIcon(targetPath));
 
   ipcMain.handle('fs:duplicate', async (_event, paths) => {
     const result = { count: 0, errors: [] };

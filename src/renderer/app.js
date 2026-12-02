@@ -121,10 +121,17 @@
     const li = document.createElement('li');
     li.dataset.path = entry.path;
 
+    const glyph = document.createElement('span');
+    glyph.className = 'glyph';
+    glyph.textContent = entry.isDirectory ? '📁' : '📄';
+
     const img = document.createElement('img');
     img.className = 'preview';
     img.alt = '';
     img.draggable = false;
+    img.loading = 'lazy';
+    img.hidden = true;
+    img.onerror = () => applyPreview(li);
 
     const name = document.createElement('span');
     name.className = 'name';
@@ -133,7 +140,7 @@
     if (state.viewMode === 'list') {
       const nameCell = document.createElement('span');
       nameCell.className = 'name-cell';
-      nameCell.append(img, name);
+      nameCell.append(glyph, img, name);
 
       const modified = document.createElement('span');
       modified.className = 'meta';
@@ -147,43 +154,29 @@
     } else {
       const frame = document.createElement('div');
       frame.className = 'tile-frame';
-      frame.append(img);
+      frame.append(glyph, img);
       li.append(frame, name);
     }
     return li;
   };
 
-  // Previews load only when scrolled into view, so large folders stay responsive.
-  let previewObserver = null;
+  // Image files show their own pixels in thumbnail view. Everything else shows a glyph.
+  // Native QuickLook/IconServices calls are avoided because they crash on macOS 26.
+  const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i;
 
-  const loadPreview = async (li) => {
+  const fileUrl = (filePath) => 'file://' + filePath.split('/').map(encodeURIComponent).join('/');
+
+  const applyPreview = (li) => {
     const entry = state.byPath.get(li.dataset.path);
     if (!entry) return;
     const img = li.querySelector('img.preview');
-    const wantsThumbnail = state.viewMode === 'thumbnails' && !entry.isDirectory;
+    const showImage =
+      state.viewMode === 'thumbnails' && !entry.isDirectory && IMAGE_EXT.test(entry.name);
 
-    let src = wantsThumbnail
-      ? await window.folio.thumbnail(entry.path, state.thumbSize).catch(() => null)
-      : null;
-    if (!src) src = await window.folio.icon(entry.path).catch(() => null);
-
-    // The row may have been re-rendered while the preview was loading.
-    if (src && li.isConnected) img.src = src;
-  };
-
-  const observePreviews = () => {
-    previewObserver?.disconnect();
-    previewObserver = new IntersectionObserver(
-      (observed) => {
-        for (const { isIntersecting, target } of observed) {
-          if (!isIntersecting) continue;
-          previewObserver.unobserve(target);
-          loadPreview(target);
-        }
-      },
-      { root: el.list, rootMargin: '200px' },
-    );
-    el.list.querySelectorAll('li[data-path]').forEach((li) => previewObserver.observe(li));
+    img.hidden = !showImage;
+    li.querySelector('.glyph').hidden = showImage;
+    if (showImage) img.src = fileUrl(entry.path);
+    else img.removeAttribute('src');
   };
 
   const updateStatus = () => {
@@ -215,7 +208,7 @@
     el.list.replaceChildren(...sortEntries(state.entries).map(createItem));
     el.empty.hidden = state.entries.length > 0;
     updateSelection();
-    observePreviews();
+    el.list.querySelectorAll('li[data-path]').forEach(applyPreview);
   };
 
   const renderToolbar = () => {
