@@ -5,6 +5,7 @@ import { TEXT_PREVIEW_LIMIT } from '../config.js';
 import { mediaKind, mediaUrl } from '../utils/media.js';
 import { svg } from './icons.js';
 import { showError } from './status.js';
+import { on } from '../events/bus.js';
 
 let currentEntry = null;
 let renderToken = 0;
@@ -101,6 +102,7 @@ export const refreshQuickLook = () => {
 };
 
 export const initQuickLook = () => {
+  on('selection-changed', refreshQuickLook);
   el.quickLookClose.addEventListener('click', closeQuickLook);
   el.quickLookOpen.addEventListener('click', async () => {
     if (!currentEntry) return;

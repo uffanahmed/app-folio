@@ -6,10 +6,18 @@ import { renderSidebar, toggleSidebar } from './ui/sidebar.js';
 import { setViewMode, setThumbSize, sortBy } from './ui/view-options.js';
 import { initAddressBar, startEditing } from './ui/address-bar.js';
 import { mountIcons } from './ui/icons.js';
+import { renderToolbar } from './ui/toolbar.js';
+import { initTabs, openTab, closeTab, cycleTab, setTabsEnabled } from './ui/tabs.js';
+import { initInfoPanel, toggleInfo } from './ui/info-panel.js';
 import { initKeyboard } from './events/keyboard.js';
 import { initListEvents } from './events/list-events.js';
 import { initQuickLook } from './ui/quick-look.js';
+import { initGallery } from './views/gallery.js';
+import { initColumns } from './views/columns.js';
+import { renderList } from './views/file-list.js';
+import { selectOnly } from './selection.js';
 import { runAction, newFolder } from './actions.js';
+import { loadSettings, watchSettings, enabledViews, tabsEnabled } from './settings.js';
 
 const bindToolbar = () => {
   el.sidebarButton.addEventListener('click', toggleSidebar);
@@ -21,13 +29,23 @@ const bindToolbar = () => {
   el.editPathButton.addEventListener('click', startEditing);
   el.refresh.addEventListener('click', refresh);
   el.hidden.addEventListener('click', toggleHidden);
+  el.copyButton.addEventListener('click', () => runAction('copy'));
+  el.cutButton.addEventListener('click', () => runAction('cut'));
+  el.trashButton.addEventListener('click', () => runAction('trash'));
+  el.revealButton.addEventListener('click', () => runAction('reveal'));
   el.sortButtons.forEach((btn) => btn.addEventListener('click', () => sortBy(btn.dataset.sort)));
   el.viewButtons.forEach((btn) => btn.addEventListener('click', () => setViewMode(btn.dataset.view)));
   el.thumbSize.addEventListener('change', () => setThumbSize(Number(el.thumbSize.value)));
 };
 
+const onContextAction = ({ action, source, paths, pasteTarget, openInTabPath }) => {
+  // Sidebar favourites are not in the current folder listing, so "Open" navigates directly.
+  if (source === 'sidebar' && action === 'open') return navigate(paths[0]);
+  return runAction(action, { paths, pasteTarget, openInTabPath });
+};
+
 const bindMenu = () => {
-  api.onContextAction(({ action, paths, pasteTarget }) => runAction(action, { paths, pasteTarget }));
+  api.onContextAction(onContextAction);
 
   api.onMenu('menu:back', goBack);
   api.onMenu('menu:forward', goForward);
@@ -35,6 +53,7 @@ const bindMenu = () => {
   api.onMenu('menu:refresh', refresh);
   api.onMenu('menu:toggle-hidden', toggleHidden);
   api.onMenu('menu:toggle-sidebar', toggleSidebar);
+  api.onMenu('menu:toggle-info', toggleInfo);
   api.onMenu('menu:new-folder', newFolder);
   api.onMenu('menu:home', async () => navigate(await api.home()));
   api.onMenu('menu:view', setViewMode);
@@ -43,17 +62,41 @@ const bindMenu = () => {
   api.onMenu('menu:paste', () => runAction('paste'));
   api.onMenu('menu:select-all', () => runAction('selectAll'));
   api.onMenu('menu:focus-address', startEditing);
+  api.onMenu('menu:new-tab', () => tabsEnabled() && openTab(state.home));
+  api.onMenu('menu:close-tab', () => closeTab());
+  api.onMenu('menu:next-tab', () => cycleTab(1));
+  api.onMenu('menu:prev-tab', () => cycleTab(-1));
+};
+
+// Re-applied whenever settings or icon sets change in the Settings window.
+const applySettings = () => {
+  const views = enabledViews();
+  if (!views.includes(state.viewMode)) {
+    setViewMode(views[0]);
+  }
+  setTabsEnabled(tabsEnabled());
+  renderToolbar();
+  renderList();
 };
 
 const init = async () => {
   mountIcons();
+  await loadSettings();
   state.home = await api.home();
+  const views = enabledViews();
+  if (!views.includes(state.viewMode)) state.viewMode = views[0];
+
   initAddressBar();
   initKeyboard();
   initQuickLook();
   initListEvents();
+  initTabs();
+  initInfoPanel();
+  initGallery();
+  initColumns({ navigate, selectOnly });
   bindToolbar();
   bindMenu();
+  watchSettings(applySettings);
   await renderSidebar(navigate);
   navigate(state.home);
 };

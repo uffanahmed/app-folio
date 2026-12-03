@@ -69,6 +69,7 @@ const MIME_TYPES = {
   bmp: 'image/bmp',
   svg: 'image/svg+xml',
   avif: 'image/avif',
+  ico: 'image/x-icon',
   mp4: 'video/mp4',
   m4v: 'video/mp4',
   mov: 'video/quicktime',

@@ -3,10 +3,12 @@ import { sortEntries } from './utils/sort.js';
 import { el } from './dom.js';
 import { updateSelectionClasses } from './views/file-list.js';
 import { updateStatusBar } from './ui/status.js';
+import { emit } from './events/bus.js';
 
 const refreshSelection = () => {
   updateSelectionClasses();
   updateStatusBar();
+  emit('selection-changed');
 };
 
 const sortedPaths = () => sortEntries(state.entries, sortOptions()).map((e) => e.path);
@@ -79,7 +81,8 @@ export const moveSelection = (key, { extend = false } = {}) => {
   const order = sortedPaths();
   if (!step || order.length === 0) return;
 
-  const cols = state.viewMode === 'list' ? 1 : columnCount();
+  // List and column views are single-column; the gallery strip is a single row.
+  const cols = ['icons', 'thumbnails'].includes(state.viewMode) ? columnCount() : 1;
   const current = order.indexOf(state.cursor);
   const last = order.length - 1;
   const offsets = { left: -1, right: 1, up: -cols, down: cols };
@@ -99,5 +102,5 @@ export const moveSelection = (key, { extend = false } = {}) => {
   }
   state.cursor = target;
   refreshSelection();
-  el.list.querySelector(`li[data-path="${CSS.escape(target)}"]`)?.scrollIntoView({ block: 'nearest' });
+  el.list.querySelector(`li[data-path="${CSS.escape(target)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 };

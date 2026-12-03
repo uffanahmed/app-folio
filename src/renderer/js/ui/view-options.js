@@ -2,6 +2,7 @@ import { state } from '../state.js';
 import { VIEW_MODES, THUMB_SIZES, STORAGE_KEYS } from '../config.js';
 import { renderList } from '../views/file-list.js';
 import { renderToolbar } from './toolbar.js';
+import { isViewEnabled } from '../settings.js';
 
 const refresh = () => {
   renderToolbar();
@@ -9,7 +10,7 @@ const refresh = () => {
 };
 
 export const setViewMode = (mode) => {
-  if (!VIEW_MODES.includes(mode)) return;
+  if (!VIEW_MODES.includes(mode) || !isViewEnabled(mode)) return;
   state.viewMode = mode;
   localStorage.setItem(STORAGE_KEYS.viewMode, mode);
   refresh();

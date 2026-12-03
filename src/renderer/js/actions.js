@@ -4,6 +4,9 @@ import { navigate, load } from './navigation.js';
 import { selectOnly, selectAll } from './selection.js';
 import { startRename } from './ui/rename.js';
 import { setStatus, showError } from './ui/status.js';
+import { openTab } from './ui/tabs.js';
+import { setInfoOpen } from './ui/info-panel.js';
+import { tabsEnabled } from './settings.js';
 
 const plural = (count) => `${count} item${count === 1 ? '' : 's'}`;
 
@@ -41,7 +44,10 @@ export const newFolder = async () => {
 };
 
 // Shared by context menu, Edit/keyboard shortcuts, and menu items.
-export const runAction = async (action, { paths = [...state.selected], pasteTarget = state.path } = {}) => {
+export const runAction = async (
+  action,
+  { paths = [...state.selected], pasteTarget = state.path, openInTabPath = null } = {},
+) => {
   const entries = paths.map((p) => state.byPath.get(p)).filter(Boolean);
   try {
     switch (action) {
@@ -52,6 +58,16 @@ export const runAction = async (action, { paths = [...state.selected], pasteTarg
           if (error) showError(`Could not open "${entry.name}": ${error}`);
         }
         return;
+      case 'openInNewTab': {
+        const target = openInTabPath ?? paths[0];
+        if (target && tabsEnabled()) return openTab(target);
+        return undefined;
+      }
+      case 'info':
+        return setInfoOpen(true);
+      case 'reveal':
+        for (const p of paths.length ? paths : [state.path]) await api.reveal(p);
+        return undefined;
       case 'cut':
       case 'copy':
         if (!paths.length) return;

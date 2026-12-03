@@ -1,0 +1,73 @@
+/* Shared palette for every window. The main process sets nativeTheme.themeSource,
+   which drives prefers-color-scheme, so "System", "Light" and "Dark" all resolve here. */
+:root {
+  color-scheme: dark;
+  --bg: #1e1e1e;
+  --panel: #252526;
+  --panel-raised: #2c2c2e;
+  --border: #3c3c3c;
+  --text: #d4d4d4;
+  --text-strong: #ffffff;
+  --muted: #8a8a8a;
+  --accent: #0a84ff;
+  --accent-soft: rgba(10, 132, 255, 0.18);
+  --accent-ring: rgba(10, 132, 255, 0.45);
+  --hover: #2a2d2e;
+  --hover-soft: rgba(255, 255, 255, 0.06);
+  --selected: #04395e;
+  --selected-muted: rgba(255, 255, 255, 0.1);
+  --danger: #f48771;
+  --sidebar-top: #2a2a2d;
+  --tile-a: #3b3b3f;
+  --tile-b: #2a2a2d;
+  --tile-fg: #9cc7ff;
+  --overlay: rgba(14, 14, 16, 0.88);
+  --shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.35);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 13px;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #ffffff;
+    --panel: #f5f5f7;
+    --panel-raised: #ffffff;
+    --border: #d9d9de;
+    --text: #1d1d1f;
+    --text-strong: #000000;
+    --muted: #6e6e73;
+    --accent: #007aff;
+    --accent-soft: rgba(0, 122, 255, 0.12);
+    --accent-ring: rgba(0, 122, 255, 0.4);
+    --hover: #ececf0;
+    --hover-soft: rgba(0, 0, 0, 0.05);
+    --selected: #cfe3ff;
+    --selected-muted: rgba(0, 0, 0, 0.08);
+    --danger: #d93025;
+    --sidebar-top: #ececef;
+    --tile-a: #ffffff;
+    --tile-b: #e9e9ee;
+    --tile-fg: #007aff;
+    --overlay: rgba(245, 245, 247, 0.92);
+    --shadow: 0 20px 60px rgba(0, 0, 0, 0.18);
+    --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.12);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+}
+
+[hidden] {
+  display: none !important;
+}

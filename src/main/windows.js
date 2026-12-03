@@ -1,0 +1,144 @@
+const path = require('node:path');
+const { BrowserWindow, shell, nativeTheme } = require('electron');
+
+const PRELOAD = path.join(__dirname, '..', 'preload', 'preload.js');
+const isDev = process.argv.includes('--dev');
+
+const mainWindows = new Set();
+let lastMainWindow = null;
+let settingsWindow = null;
+let aboutWindow = null;
+
+const backgroundColor = () => (nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#f5f5f7');
+
+const webPreferences = (extra = {}) => ({
+  preload: PRELOAD,
+  contextIsolation: true,
+  nodeIntegration: false,
+  sandbox: true,
+  ...extra,
+});
+
+// Open external links in the default browser, never inside the app.
+const openLinksExternally = (win) => {
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    shell.openExternal(url);
+    return { action: 'deny' };
+  });
+};
+
+function createMainWindow() {
+  const win = new BrowserWindow({
+    width: 1200,
+    height: 800,
+    minWidth: 720,
+    minHeight: 420,
+    title: 'Folio',
+    titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { x: 16, y: 16 },
+    backgroundColor: backgroundColor(),
+    webPreferences: webPreferences({ plugins: true }),
+  });
+
+  win.loadURL('app://renderer/index.html');
+  if (isDev) win.webContents.openDevTools({ mode: 'detach' });
+  openLinksExternally(win);
+
+  mainWindows.add(win);
+  lastMainWindow = win;
+  win.on('focus', () => {
+    lastMainWindow = win;
+  });
+  win.on('closed', () => {
+    mainWindows.delete(win);
+    if (lastMainWindow === win) lastMainWindow = [...mainWindows].pop() ?? null;
+  });
+  return win;
+}
+
+const isMainWindow = (win) => mainWindows.has(win);
+
+// Menu commands target the focused explorer window, or the last one used when Settings has focus.
+const getActiveMainWindow = () => {
+  const focused = BrowserWindow.getFocusedWindow();
+  return focused && isMainWindow(focused) ? focused : lastMainWindow;
+};
+
+const showWhenReady = (win) => win.once('ready-to-show', () => win.show());
+
+function openSettingsWindow() {
+  if (settingsWindow) {
+    settingsWindow.show();
+    settingsWindow.focus();
+    return settingsWindow;
+  }
+  const win = new BrowserWindow({
+    width: 780,
+    height: 580,
+    minWidth: 680,
+    minHeight: 460,
+    title: 'Settings',
+    titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { x: 16, y: 18 },
+    minimizable: false,
+    fullscreenable: false,
+    show: false,
+    backgroundColor: backgroundColor(),
+    webPreferences: webPreferences(),
+  });
+  win.loadURL('app://renderer/settings.html');
+  openLinksExternally(win);
+  showWhenReady(win);
+  win.on('closed', () => {
+    settingsWindow = null;
+  });
+  settingsWindow = win;
+  return win;
+}
+
+function openAboutWindow() {
+  if (aboutWindow) {
+    aboutWindow.show();
+    aboutWindow.focus();
+    return aboutWindow;
+  }
+  const win = new BrowserWindow({
+    width: 360,
+    height: 440,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    title: 'About Folio',
+    titleBarStyle: 'hiddenInset',
+    show: false,
+    backgroundColor: backgroundColor(),
+    webPreferences: webPreferences(),
+  });
+  win.loadURL('app://renderer/about.html');
+  openLinksExternally(win);
+  showWhenReady(win);
+  win.on('closed', () => {
+    aboutWindow = null;
+  });
+  aboutWindow = win;
+  return win;
+}
+
+const broadcast = (channel, payload) => {
+  BrowserWindow.getAllWindows().forEach((win) => win.webContents.send(channel, payload));
+};
+
+// Keeps the area behind the page in sync when the theme changes, so resizing never flashes the wrong color.
+nativeTheme.on('updated', () => {
+  BrowserWindow.getAllWindows().forEach((win) => win.setBackgroundColor(backgroundColor()));
+});
+
+module.exports = {
+  createMainWindow,
+  openSettingsWindow,
+  openAboutWindow,
+  getActiveMainWindow,
+  isMainWindow,
+  broadcast,
+};

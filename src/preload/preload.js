@@ -1,11 +1,38 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+const MENU_CHANNELS = [
+  'menu:new-folder',
+  'menu:refresh',
+  'menu:toggle-hidden',
+  'menu:toggle-sidebar',
+  'menu:toggle-info',
+  'menu:back',
+  'menu:forward',
+  'menu:up',
+  'menu:home',
+  'menu:view',
+  'menu:cut',
+  'menu:copy',
+  'menu:paste',
+  'menu:select-all',
+  'menu:focus-address',
+  'menu:new-tab',
+  'menu:close-tab',
+  'menu:next-tab',
+  'menu:prev-tab',
+];
+
+const subscribe = (channel, callback) => {
+  ipcRenderer.on(channel, (_event, payload) => callback(payload));
+};
+
 // Narrow, explicit API surface. The renderer never gets raw Node or ipcRenderer access.
 contextBridge.exposeInMainWorld('folio', {
   home: () => ipcRenderer.invoke('fs:home'),
   favorites: () => ipcRenderer.invoke('fs:favorites'),
   list: (dirPath, options) => ipcRenderer.invoke('fs:list', dirPath, options),
   stat: (targetPath) => ipcRenderer.invoke('fs:stat', targetPath),
+  info: (targetPath) => ipcRenderer.invoke('fs:info', targetPath),
   open: (targetPath) => ipcRenderer.invoke('fs:open', targetPath),
   reveal: (targetPath) => ipcRenderer.invoke('fs:reveal', targetPath),
   trash: (targetPath) => ipcRenderer.invoke('fs:trash', targetPath),
@@ -16,27 +43,18 @@ contextBridge.exposeInMainWorld('folio', {
   setClipboard: (mode, paths) => ipcRenderer.invoke('clipboard:set', mode, paths),
   paste: (destDir) => ipcRenderer.invoke('clipboard:paste', destDir),
   showContextMenu: (payload) => ipcRenderer.send('context:show', payload),
-  onContextAction: (callback) => {
-    ipcRenderer.on('context:action', (_event, payload) => callback(payload));
-  },
+  onContextAction: (callback) => subscribe('context:action', callback),
   onMenu: (channel, callback) => {
-    const allowed = [
-      'menu:new-folder',
-      'menu:refresh',
-      'menu:toggle-hidden',
-      'menu:toggle-sidebar',
-      'menu:back',
-      'menu:forward',
-      'menu:up',
-      'menu:home',
-      'menu:view',
-      'menu:cut',
-      'menu:copy',
-      'menu:paste',
-      'menu:select-all',
-      'menu:focus-address',
-    ];
-    if (!allowed.includes(channel)) return;
-    ipcRenderer.on(channel, (_event, payload) => callback(payload));
+    if (MENU_CHANNELS.includes(channel)) subscribe(channel, callback);
   },
+
+  appInfo: () => ipcRenderer.invoke('app:info'),
+  openSettings: () => ipcRenderer.send('window:open-settings'),
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  updateSettings: (patch) => ipcRenderer.invoke('settings:update', patch),
+  onSettingsChanged: (callback) => subscribe('settings:changed', callback),
+  listIconSets: () => ipcRenderer.invoke('iconSets:list'),
+  reloadIconSets: () => ipcRenderer.invoke('iconSets:reload'),
+  openIconSetsFolder: () => ipcRenderer.invoke('iconSets:openFolder'),
+  onIconSetsChanged: (callback) => subscribe('iconSets:changed', callback),
 });

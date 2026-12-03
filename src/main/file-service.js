@@ -57,6 +57,37 @@ async function statEntry(targetPath) {
   };
 }
 
+// 0o755 -> "rwxr-xr-x"
+function formatMode(mode) {
+  const flags = ['r', 'w', 'x'];
+  return Array.from({ length: 9 }, (_, i) => ((mode >> (8 - i)) & 1 ? flags[i % 3] : '-')).join('');
+}
+
+async function getInfo(targetPath) {
+  const linkStats = await fs.lstat(targetPath);
+  const isSymlink = linkStats.isSymbolicLink();
+  const stats = isSymlink ? await fs.stat(targetPath).catch(() => linkStats) : linkStats;
+  const isDirectory = stats.isDirectory();
+
+  const info = {
+    path: targetPath,
+    name: path.basename(targetPath) || targetPath,
+    isDirectory,
+    isSymlink,
+    size: stats.size,
+    createdMs: stats.birthtimeMs,
+    modifiedMs: stats.mtimeMs,
+    accessedMs: stats.atimeMs,
+    permissions: formatMode(stats.mode),
+    extension: isDirectory ? '' : path.extname(targetPath).slice(1).toLowerCase(),
+    itemCount: null,
+    linkTarget: null,
+  };
+  if (isDirectory) info.itemCount = (await fs.readdir(targetPath).catch(() => null))?.length ?? null;
+  if (isSymlink) info.linkTarget = await fs.readlink(targetPath).catch(() => null);
+  return info;
+}
+
 async function createFolder(dirPath) {
   const base = path.join(dirPath, 'New Folder');
   let target = base;
@@ -167,6 +198,7 @@ module.exports = {
   getFavorites,
   listDirectory,
   statEntry,
+  getInfo,
   createFolder,
   copyEntries,
   moveEntries,

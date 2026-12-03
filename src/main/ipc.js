@@ -1,0 +1,97 @@
+const path = require('node:path');
+const os = require('node:os');
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const fileService = require('./file-service');
+const { buildContextMenu } = require('./menu');
+const pkg = require('../../package.json');
+
+// Cut/copy state lives here because Electron's clipboard can't hold file references.
+let fileClipboard = null; // { mode: 'copy' | 'cut', paths: string[] }
+
+function registerFileIpc() {
+  ipcMain.handle('fs:home', () => app.getPath('home'));
+  ipcMain.handle('fs:favorites', () => fileService.getFavorites());
+  ipcMain.handle('fs:list', (_event, dirPath, options) => fileService.listDirectory(dirPath, options));
+  ipcMain.handle('fs:stat', (_event, targetPath) => fileService.statEntry(targetPath));
+  ipcMain.handle('fs:info', (_event, targetPath) => fileService.getInfo(targetPath));
+  ipcMain.handle('fs:open', (_event, targetPath) => shell.openPath(targetPath));
+  ipcMain.handle('fs:reveal', (_event, targetPath) => shell.showItemInFolder(targetPath));
+  ipcMain.handle('fs:trash', (_event, targetPath) => shell.trashItem(targetPath));
+  ipcMain.handle('fs:mkdir', (_event, dirPath) => fileService.createFolder(dirPath));
+  ipcMain.handle('fs:rename', (_event, targetPath, newName) => fileService.renameEntry(targetPath, newName));
+
+  ipcMain.handle('fs:duplicate', async (_event, paths) => {
+    const result = { count: 0, errors: [] };
+    for (const p of paths) {
+      const { count, errors } = await fileService.copyEntries([p], path.dirname(p));
+      result.count += count;
+      result.errors.push(...errors);
+    }
+    return result;
+  });
+
+  ipcMain.handle('clipboard:set', (_event, mode, paths) => {
+    fileClipboard = { mode, paths };
+    return paths.length;
+  });
+
+  ipcMain.handle('clipboard:paste', async (_event, destDir) => {
+    if (!fileClipboard) return { count: 0, errors: [] };
+    const destination = await fileService.statEntry(destDir);
+    if (!destination.isDirectory) throw new Error(`"${destDir}" is not a folder`);
+
+    const { mode, paths } = fileClipboard;
+    const result =
+      mode === 'cut'
+        ? await fileService.moveEntries(paths, destDir)
+        : await fileService.copyEntries(paths, destDir);
+
+    // A cut is a one-time move, so the clipboard is cleared once it has been used.
+    if (mode === 'cut') fileClipboard = null;
+    return result;
+  });
+
+  ipcMain.handle('dialog:pickFolder', async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const result = await dialog.showOpenDialog(win, { properties: ['openDirectory'] });
+    return result.canceled ? null : result.filePaths[0];
+  });
+}
+
+function registerAppIpc({ settingsStore, iconSets, windows }) {
+  ipcMain.on('context:show', (event, payload) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const menu = buildContextMenu(event.sender, payload, {
+      hasClipboard: Boolean(fileClipboard),
+      tabsEnabled: settingsStore.get().tabs,
+    });
+    menu.popup({ window: win ?? undefined });
+  });
+
+  ipcMain.handle('settings:get', () => settingsStore.get());
+  ipcMain.handle('settings:update', (_event, patch) => settingsStore.update(patch));
+
+  ipcMain.handle('iconSets:list', () => iconSets.get());
+  ipcMain.handle('iconSets:reload', () => iconSets.reload());
+  ipcMain.handle('iconSets:openFolder', async () => shell.openPath(await iconSets.ensureUserDir()));
+
+  ipcMain.handle('app:info', () => ({
+    name: app.getName(),
+    version: app.getVersion(),
+    description: pkg.description,
+    homepage: pkg.homepage,
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    node: process.versions.node,
+    platform: `${os.type()} ${os.release()} (${process.arch})`,
+  }));
+
+  ipcMain.on('window:open-settings', () => windows.openSettingsWindow());
+}
+
+function registerIpc(services) {
+  registerFileIpc();
+  registerAppIpc(services);
+}
+
+module.exports = { registerIpc };

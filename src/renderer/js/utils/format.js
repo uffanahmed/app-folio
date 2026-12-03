@@ -17,3 +17,18 @@ export const parentOf = (p) => {
   const idx = trimmed.lastIndexOf('/');
   return idx <= 0 ? '/' : trimmed.slice(0, idx);
 };
+
+export const isInside = (child, root) => child === root || child.startsWith(root === '/' ? '/' : `${root}/`);
+
+// Folders from root down to the parent of dirPath (empty when dirPath is the root).
+export const ancestorDirs = (dirPath, root) => {
+  const dirs = [];
+  let current = dirPath;
+  while (current !== root) {
+    const parent = parentOf(current);
+    if (parent === current) break;
+    dirs.unshift(parent);
+    current = parent;
+  }
+  return dirs;
+};

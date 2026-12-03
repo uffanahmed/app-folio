@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self'; img-src 'self' media:; script-src 'self'"
+    />
+    <title>Settings</title>
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="settings.css" />
+  </head>
+  <body>
+    <div class="settings">
+      <nav class="settings-nav" aria-label="Settings sections">
+        <div class="settings-nav-title">Settings</div>
+        <button class="nav-item active" data-section="appearance"><span data-icon="palette"></span>Appearance</button>
+        <button class="nav-item" data-section="icons"><span data-icon="folder"></span>Icons</button>
+        <button class="nav-item" data-section="views"><span data-icon="icons"></span>Views</button>
+        <button class="nav-item" data-section="toolbar"><span data-icon="toolbar"></span>Toolbar</button>
+        <button class="nav-item" data-section="tabs"><span data-icon="tabs"></span>Tabs</button>
+      </nav>
+
+      <main class="settings-main">
+        <section class="panel" id="section-appearance">
+          <h1>Appearance</h1>
+          <p class="lead">Choose how Folio looks. System follows your macOS appearance.</p>
+          <div class="theme-cards" id="theme-cards" role="radiogroup" aria-label="Theme">
+            <button class="theme-card" data-theme="system" role="radio">
+              <span class="theme-preview theme-preview-system"><span></span><span></span></span>
+              <span class="theme-label">System</span>
+            </button>
+            <button class="theme-card" data-theme="light" role="radio">
+              <span class="theme-preview theme-preview-light"><span></span><span></span></span>
+              <span class="theme-label">Light</span>
+            </button>
+            <button class="theme-card" data-theme="dark" role="radio">
+              <span class="theme-preview theme-preview-dark"><span></span><span></span></span>
+              <span class="theme-label">Dark</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="panel" id="section-icons" hidden>
+          <h1>Icons</h1>
+          <p class="lead">Pick the icon set used for files and folders. Types a set does not define fall back to the default file and folder icons.</p>
+          <div class="icon-set-list" id="icon-set-list" role="radiogroup" aria-label="Icon set"></div>
+          <div class="icon-set-errors" id="icon-set-errors" hidden></div>
+          <div class="row-actions">
+            <button class="btn" id="btn-open-icon-folder">Open Icon Sets Folder</button>
+            <button class="btn" id="btn-reload-icons">Reload</button>
+          </div>
+          <p class="hint">Add your own sets by editing <code>icon-sets.json</code> in the icon sets folder. PNG, ICO, SVG and other image formats are supported.</p>
+        </section>
+
+        <section class="panel" id="section-views" hidden>
+          <h1>Views</h1>
+          <p class="lead">Choose which view modes appear in the toolbar. At least one must stay enabled.</p>
+          <div class="check-list" id="view-checks"></div>
+        </section>
+
+        <section class="panel" id="section-toolbar" hidden>
+          <h1>Toolbar</h1>
+          <p class="lead">Show extra buttons in the window header.</p>
+          <div class="check-list" id="toolbar-checks"></div>
+        </section>
+
+        <section class="panel" id="section-tabs" hidden>
+          <h1>Tabs</h1>
+          <p class="lead">Open folders in tabs, like a web browser.</p>
+          <label class="toggle-row">
+            <span>
+              <span class="toggle-title">Enable tabs</span>
+              <span class="toggle-desc">Adds a tab bar, “Open in New Tab” in context menus, ⌘T / ⌘W and ⌃Tab shortcuts. Middle-click a folder to open it in a new tab.</span>
+            </span>
+            <input type="checkbox" class="switch" id="tabs-toggle" />
+          </label>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="js/settings/settings-page.js"></script>
+  </body>
+</html>

@@ -3,23 +3,27 @@ import { state, sortOptions } from '../state.js';
 import { formatDate, formatSize } from '../utils/format.js';
 import { sortEntries } from '../utils/sort.js';
 import { updateStatusBar } from '../ui/status.js';
+import { svg } from '../ui/icons.js';
+import { emit } from '../events/bus.js';
 import { createGlyph, createPreview } from './previews.js';
 
-const createItem = (entry) => {
-  const li = document.createElement('li');
-  li.dataset.path = entry.path;
-
-  const glyph = createGlyph(entry);
-  const preview = createPreview(li, entry);
-
+const createName = (entry) => {
   const name = document.createElement('span');
   name.className = 'name';
   name.textContent = entry.name;
+  return name;
+};
 
-  if (state.viewMode === 'list') {
+const withPreview = (li, entry, glyph) => {
+  const preview = createPreview(li, entry);
+  return preview ? [glyph, preview] : [glyph];
+};
+
+const LAYOUTS = {
+  list: (li, entry) => {
     const nameCell = document.createElement('span');
     nameCell.className = 'name-cell';
-    nameCell.append(glyph, ...(preview ? [preview] : []), name);
+    nameCell.append(...withPreview(li, entry, createGlyph(entry)), createName(entry));
 
     const modified = document.createElement('span');
     modified.className = 'meta';
@@ -30,12 +34,32 @@ const createItem = (entry) => {
     size.textContent = entry.isDirectory ? '--' : formatSize(entry.size);
 
     li.append(nameCell, modified, size);
-  } else {
+  },
+
+  // Column rows: icon, name, and a chevron for folders (like Finder).
+  columns: (li, entry) => {
+    li.append(createGlyph(entry), createName(entry));
+    if (entry.isDirectory) {
+      const chevron = document.createElement('span');
+      chevron.className = 'column-chevron';
+      chevron.innerHTML = svg('chevron');
+      li.append(chevron);
+    }
+  },
+
+  tile: (li, entry) => {
     const frame = document.createElement('div');
     frame.className = 'tile-frame';
-    frame.append(glyph, ...(preview ? [preview] : []));
-    li.append(frame, name);
-  }
+    frame.append(...withPreview(li, entry, createGlyph(entry)));
+    li.append(frame, createName(entry));
+  },
+};
+
+export const createItem = (entry, mode = state.viewMode) => {
+  const li = document.createElement('li');
+  li.dataset.path = entry.path;
+  li.title = entry.name;
+  (LAYOUTS[mode] ?? LAYOUTS.tile)(li, entry);
   return li;
 };
 
@@ -45,10 +69,26 @@ export const updateSelectionClasses = () => {
   });
 };
 
+// Gallery always shows something on stage, so it starts with the first item selected (like Finder).
+const ensureGallerySelection = (sorted) => {
+  if (state.viewMode !== 'gallery' || state.selected.size > 0 || sorted.length === 0) return;
+  const first = sorted[0].path;
+  state.selected = new Set([first]);
+  state.anchor = first;
+  state.cursor = first;
+};
+
 export const renderList = () => {
+  const sorted = sortEntries(state.entries, sortOptions());
+  ensureGallerySelection(sorted);
+
+  el.browser.className = `browser mode-${state.viewMode}`;
   el.list.className = `file-list view-${state.viewMode}`;
-  el.list.replaceChildren(...sortEntries(state.entries, sortOptions()).map(createItem));
-  el.empty.hidden = state.entries.length > 0;
+  el.list.replaceChildren(...sorted.map((entry) => createItem(entry)));
+  // An empty column is self-explanatory, and the overlay would cover the parent columns.
+  el.empty.hidden = state.entries.length > 0 || state.viewMode === 'columns';
   updateSelectionClasses();
   updateStatusBar();
+  emit('list-rendered');
+  emit('selection-changed');
 };

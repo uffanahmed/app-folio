@@ -7,7 +7,8 @@
       content="default-src 'self'; style-src 'self'; img-src 'self' media:; media-src 'self' media:; frame-src media:; script-src 'self'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AppFolio</title>
+    <title>Folio</title>
+    <link rel="stylesheet" href="theme.css" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -25,6 +26,8 @@
               <button data-view="list" class="icon-btn" data-icon="list" title="List view (⌘1)" aria-label="List view"></button>
               <button data-view="icons" class="icon-btn" data-icon="icons" title="Icon view (⌘2)" aria-label="Icon view"></button>
               <button data-view="thumbnails" class="icon-btn" data-icon="thumbnails" title="Thumbnail view (⌘3)" aria-label="Thumbnail view"></button>
+              <button data-view="gallery" class="icon-btn" data-icon="gallery" title="Gallery view (⌘4)" aria-label="Gallery view"></button>
+              <button data-view="columns" class="icon-btn" data-icon="columns" title="Column view (⌘5)" aria-label="Column view"></button>
             </div>
             <select id="thumb-size" class="thumb-size" title="Thumbnail size" hidden>
               <option value="64">Small (64 px)</option>
@@ -33,10 +36,19 @@
               <option value="192">Huge (192 px)</option>
               <option value="256">Extra Large (256 px)</option>
             </select>
-            <button id="btn-new-folder" class="icon-btn" data-icon="newFolder" title="New folder" aria-label="New folder"></button>
-            <button id="btn-hidden" class="icon-btn" data-icon="eye" title="Toggle hidden files (⌘⇧.)" aria-label="Toggle hidden files"></button>
-            <button id="btn-refresh" class="icon-btn" data-icon="refresh" title="Refresh (⌘R)" aria-label="Refresh"></button>
+            <button id="btn-new-folder" class="icon-btn" data-tool="newFolder" data-icon="newFolder" title="New folder (⌘⇧N)" aria-label="New folder"></button>
+            <button id="btn-copy" class="icon-btn" data-tool="copy" data-icon="copy" title="Copy (⌘C)" aria-label="Copy"></button>
+            <button id="btn-cut" class="icon-btn" data-tool="cut" data-icon="cut" title="Cut (⌘X)" aria-label="Cut"></button>
+            <button id="btn-trash" class="icon-btn" data-tool="trash" data-icon="trash" title="Move to Trash (⌘⌫)" aria-label="Move to Trash"></button>
+            <button id="btn-reveal" class="icon-btn" data-tool="reveal" data-icon="reveal" title="Reveal in Finder" aria-label="Reveal in Finder"></button>
+            <button id="btn-hidden" class="icon-btn" data-tool="hidden" data-icon="eye" title="Toggle hidden files (⌘⇧.)" aria-label="Toggle hidden files"></button>
+            <button id="btn-refresh" class="icon-btn" data-tool="refresh" data-icon="refresh" title="Refresh (⌘R)" aria-label="Refresh"></button>
+            <button id="btn-info" class="icon-btn" data-tool="info" data-icon="info" title="Info panel (⌘I)" aria-label="Toggle info panel"></button>
           </div>
+        </div>
+        <div class="tabbar" id="tabbar" hidden>
+          <div class="tabs" id="tabs" role="tablist" aria-label="Tabs"></div>
+          <button id="btn-new-tab" class="icon-btn tab-add" data-icon="plus" title="New tab (⌘T)" aria-label="New tab"></button>
         </div>
         <div class="pathbar" id="pathbar">
           <button id="btn-home" class="icon-btn" data-icon="home" title="Home" aria-label="Home"></button>
@@ -68,10 +80,23 @@
             <button data-sort="modifiedMs">Modified</button>
             <button data-sort="size">Size</button>
           </div>
-          <ul class="file-list view-list" id="file-list"></ul>
+          <div class="browser" id="browser">
+            <div class="ancestor-columns" id="ancestor-columns" hidden></div>
+            <div class="gallery-stage" id="gallery-stage" hidden></div>
+            <ul class="file-list view-list" id="file-list"></ul>
+            <div class="column-preview" id="column-preview" hidden></div>
+          </div>
           <div class="empty" id="empty" hidden>This folder is empty.</div>
           <div class="error" id="error" hidden></div>
         </main>
+
+        <aside class="info-panel" id="info-panel" hidden>
+          <div class="info-header">
+            <span>Info</span>
+            <button id="info-close" class="icon-btn" data-icon="close" title="Close info panel" aria-label="Close info panel"></button>
+          </div>
+          <div class="info-body" id="info-body"></div>
+        </aside>
       </div>
 
       <div class="quick-look" id="quick-look" hidden>

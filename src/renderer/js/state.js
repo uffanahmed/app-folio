@@ -19,6 +19,14 @@ export const state = {
   showHidden: false,
   viewMode: VIEW_MODES.includes(storedView) ? storedView : DEFAULT_VIEW_MODE,
   thumbSize: THUMB_SIZES.includes(storedSize) ? storedSize : DEFAULT_THUMB_SIZE,
+  // Column view shows every folder from columnRoot down to the current path.
+  columnRoot: null,
+  infoOpen: localStorage.getItem(STORAGE_KEYS.infoOpen) === 'true',
+  // Filled from the main process before the first render.
+  settings: null,
+  iconSets: [],
+  activeIconSet: null,
+  defaultIconSet: null,
 };
 
 export const sortOptions = () => ({ key: state.sortKey, desc: state.sortDesc });

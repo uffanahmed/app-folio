@@ -2,6 +2,8 @@ import { el } from '../dom.js';
 import { api } from '../api.js';
 import { state } from '../state.js';
 import { svg } from './icons.js';
+import { openTab } from './tabs.js';
+import { tabsEnabled } from '../settings.js';
 
 const ICON_FOR_FAVORITE = {
   Home: 'home',
@@ -34,6 +36,13 @@ const createFavoriteItem = (fav, onSelect) => {
 
   li.append(icon, label);
   li.addEventListener('click', () => onSelect(fav.path));
+  li.addEventListener('auxclick', (e) => {
+    if (e.button === 1 && tabsEnabled()) openTab(fav.path);
+  });
+  li.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    api.showContextMenu({ source: 'sidebar', paths: [fav.path], openInTabPath: fav.path, pasteTarget: fav.path });
+  });
   return li;
 };
 

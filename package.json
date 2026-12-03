@@ -1,8 +1,7 @@
 {
-  "name": "app-folio",
+  "name": "Folio",
   "version": "1.0.0",
-  "name": "app-folio",
-  "productName": "AppFolio",
+  "productName": "Folio",
   "description": "A rich, feature-packed file explorer built with Electron",
   "main": "src/main/main.js",
   "scripts": {
