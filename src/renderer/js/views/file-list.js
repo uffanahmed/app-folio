@@ -1,7 +1,7 @@
 import { el } from '../dom.js';
 import { state, sortOptions } from '../state.js';
 import { formatDate, formatSize } from '../utils/format.js';
-import { sortEntries } from '../utils/sort.js';
+import { arrangeEntries, flattenGroups } from '../utils/sort.js';
 import { updateStatusBar } from '../ui/status.js';
 import { svg } from '../ui/icons.js';
 import { emit } from '../events/bus.js';
@@ -65,6 +65,27 @@ export const createItem = (entry, mode = state.viewMode) => {
   return li;
 };
 
+const createGroupHeading = (label) => {
+  const li = document.createElement('li');
+  li.className = 'group-heading';
+  li.textContent = label;
+  return li;
+};
+
+// Rows for a column or grid: each group's heading followed by its items.
+export const buildRows = (groups, mode, decorate) => {
+  const rows = [];
+  groups.forEach((group) => {
+    if (group.label) rows.push(createGroupHeading(group.label));
+    group.entries.forEach((entry) => {
+      const li = createItem(entry, mode);
+      decorate?.(li, entry);
+      rows.push(li);
+    });
+  });
+  return rows;
+};
+
 export const updateSelectionClasses = () => {
   el.list.querySelectorAll('li[data-path]').forEach((li) => {
     li.classList.toggle('selected', state.selected.has(li.dataset.path));
@@ -81,13 +102,14 @@ const ensureGallerySelection = (sorted) => {
 };
 
 export const renderList = () => {
-  const sorted = sortEntries(state.entries, sortOptions());
+  const groups = arrangeEntries(state.entries, sortOptions());
+  const sorted = flattenGroups(groups);
   ensureGallerySelection(sorted);
 
   el.browser.classList.remove(...VIEW_MODES.map((mode) => `mode-${mode}`));
   el.browser.classList.add(`mode-${state.viewMode}`);
   el.list.className = `file-list view-${state.viewMode}`;
-  el.list.replaceChildren(...sorted.map((entry) => createItem(entry)));
+  el.list.replaceChildren(...buildRows(groups, state.viewMode));
   // An empty column is self-explanatory, and the overlay would cover the parent columns.
   el.empty.hidden = state.entries.length > 0 || state.viewMode === 'columns';
   updateSelectionClasses();

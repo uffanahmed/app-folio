@@ -115,3 +115,27 @@ test('zoom layout keyframes move items and scale items only between grid modes',
   ]);
   assert.equal(createItemKeyframes(from, from), null);
 });
+
+test('arrangeEntries groups by type and orders groups', async () => {
+  const { arrangeEntries } = (await loadRenderer()).sort;
+  const entries = [
+    { name: 'b.txt', extension: '.txt', isDirectory: false, size: 10 },
+    { name: 'a.png', extension: '.png', isDirectory: false, size: 5 },
+    { name: 'docs', extension: '', isDirectory: true, size: 0 },
+  ];
+  const opts = { key: 'name', desc: false, groupKey: 'type' };
+  assert.deepEqual(arrangeEntries(entries, opts).map((g) => g.label), ['Folders', 'PNG files', 'TXT files']);
+  assert.deepEqual(arrangeEntries(entries, { ...opts, groupDesc: true }).map((g) => g.label), ['TXT files', 'PNG files', 'Folders']);
+  assert.equal(arrangeEntries(entries, { key: 'name', desc: false })[0].label, null);
+});
+
+test('arrangeEntries buckets by modified date', async () => {
+  const { arrangeEntries } = (await loadRenderer()).sort;
+  const now = new Date(2024, 5, 15, 12).getTime();
+  const entries = [
+    { name: 'old', isDirectory: false, modifiedMs: now - 90 * 86400000 },
+    { name: 'new', isDirectory: false, modifiedMs: now - 1000 },
+  ];
+  const groups = arrangeEntries(entries, { key: 'name', desc: false, groupKey: 'modified' }, now);
+  assert.deepEqual(groups.map((g) => g.label), ['Earlier', 'Today']);
+});

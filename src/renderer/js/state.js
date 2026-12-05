@@ -16,6 +16,8 @@ export const state = {
   cursor: null,
   sortKey: 'name',
   sortDesc: false,
+  groupKey: 'none',
+  groupDesc: false,
   showHidden: false,
   viewMode: VIEW_MODES.includes(storedView) ? storedView : DEFAULT_VIEW_MODE,
   thumbSize: THUMB_SIZES.includes(storedSize) ? storedSize : DEFAULT_THUMB_SIZE,
@@ -30,4 +32,4 @@ export const state = {
   defaultIconSet: null,
 };
 
-export const sortOptions = () => ({ key: state.sortKey, desc: state.sortDesc });
+export const sortOptions = () => ({ key: state.sortKey, desc: state.sortDesc, groupKey: state.groupKey, groupDesc: state.groupDesc });

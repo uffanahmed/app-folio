@@ -45,3 +45,9 @@ export const sortBy = (key) => {
   }
   refresh();
 };
+
+// Applies any subset of sort/group settings, then re-renders the toolbar and list.
+export const setSortAndGroup = (changes) => {
+  Object.assign(state, changes);
+  refresh();
+};

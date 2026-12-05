@@ -2,9 +2,9 @@ import { el } from '../dom.js';
 import { api } from '../api.js';
 import { state, sortOptions } from '../state.js';
 import { formatDate, formatSize, isInside, ancestorDirs } from '../utils/format.js';
-import { sortEntries } from '../utils/sort.js';
+import { arrangeEntries } from '../utils/sort.js';
 import { emit, on } from '../events/bus.js';
-import { createItem } from './file-list.js';
+import { buildRows } from './file-list.js';
 import { createLargePreview, kindLabel } from './large-preview.js';
 
 let renderToken = 0;
@@ -13,13 +13,9 @@ const createColumn = (dir, entries, openChild) => {
   const ul = document.createElement('ul');
   ul.className = 'file-list view-columns ancestor-column';
   ul.dataset.dir = dir;
-  const sorted = sortEntries(entries, sortOptions());
+  const groups = arrangeEntries(entries, sortOptions());
   ul.replaceChildren(
-    ...sorted.map((entry) => {
-      const li = createItem(entry, 'columns');
-      li.classList.toggle('open', entry.path === openChild);
-      return li;
-    }),
+    ...buildRows(groups, 'columns', (li, entry) => li.classList.toggle('open', entry.path === openChild)),
   );
   return ul;
 };

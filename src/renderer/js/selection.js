@@ -1,5 +1,5 @@
 import { state, sortOptions } from './state.js';
-import { sortEntries } from './utils/sort.js';
+import { arrangeEntries, flattenGroups } from './utils/sort.js';
 import { el } from './dom.js';
 import { updateSelectionClasses } from './views/file-list.js';
 import { updateStatusBar } from './ui/status.js';
@@ -11,7 +11,7 @@ const refreshSelection = () => {
   emit('selection-changed');
 };
 
-const sortedPaths = () => sortEntries(state.entries, sortOptions()).map((e) => e.path);
+const sortedPaths = () => flattenGroups(arrangeEntries(state.entries, sortOptions())).map((e) => e.path);
 
 const rangeBetween = (fromPath, toPath) => {
   const order = sortedPaths();

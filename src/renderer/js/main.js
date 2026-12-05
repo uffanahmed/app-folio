@@ -1,3 +1,4 @@
+import { initSortMenu } from './ui/sort-menu.js';
 import { el } from './dom.js';
 import { api } from './api.js';
 import { state } from './state.js';
@@ -107,6 +108,7 @@ const init = async () => {
   initListEvents();
   initFileDragDrop();
   initFavoriteReorder();
+  initSortMenu();
   initZoom();
   initTabs();
   initInfoPanel();
