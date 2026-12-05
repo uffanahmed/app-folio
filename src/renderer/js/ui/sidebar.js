@@ -6,6 +6,7 @@ import { openTab } from './tabs.js';
 import { tabsEnabled } from '../settings.js';
 import { syncPanelResizers } from './panel-resize.js';
 import { setStatus } from './status.js';
+import { askForName } from './name-dialog.js';
 
 const ICON_FOR_FAVORITE = {
   Home: 'home',
@@ -174,12 +175,17 @@ export const handleSidebarContextAction = async ({ action, itemType, groupId, gr
 
   try {
     if (action === 'createRootGroup' || action === 'createChildGroup') {
-      const name = window.prompt('Name this group:');
+      const name = await askForName({ title: 'New Group', label: 'Group name', confirmLabel: 'Create' });
       if (name === null) return;
       await api.createFavoriteGroup(action === 'createRootGroup' ? null : groupId, name);
       setStatus(`Created group "${name.trim()}"`);
     } else if (action === 'renameGroup') {
-      const name = window.prompt('Rename this group:', groupName ?? '');
+      const name = await askForName({
+        title: 'Rename Group',
+        label: 'Group name',
+        value: groupName ?? '',
+        confirmLabel: 'Rename',
+      });
       if (name === null) return;
       await api.renameFavoriteGroup(groupId, name);
       setStatus(`Renamed group to "${name.trim()}"`);
