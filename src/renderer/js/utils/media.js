@@ -14,3 +14,13 @@ export const mediaKind = (entry) => {
   if (TEXT_EXTENSIONS.test(name)) return 'text';
   return 'file';
 };
+
+export const MEDIA_SHARE = 0.8;
+
+// True when at least 80% of the folder's files are pictures or videos.
+export const isMediaFolder = (entries) => {
+  const files = entries.filter((e) => !e.isDirectory);
+  if (files.length === 0) return false;
+  const media = files.filter((e) => ['image', 'video'].includes(mediaKind(e))).length;
+  return media / files.length >= MEDIA_SHARE;
+};

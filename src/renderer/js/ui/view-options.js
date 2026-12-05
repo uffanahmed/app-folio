@@ -3,6 +3,7 @@ import { VIEW_MODES, THUMB_SIZES, STORAGE_KEYS } from '../config.js';
 import { renderList } from '../views/file-list.js';
 import { renderToolbar } from './toolbar.js';
 import { isViewEnabled } from '../settings.js';
+import { clearMediaRestore } from '../utils/media-folder.js';
 import { rememberFolderSort } from '../utils/folder-sort.js';
 
 const refresh = () => {
@@ -12,6 +13,7 @@ const refresh = () => {
 
 export const setViewMode = (mode) => {
   if (!VIEW_MODES.includes(mode) || !isViewEnabled(mode)) return;
+  clearMediaRestore();
   state.viewMode = mode;
   localStorage.setItem(STORAGE_KEYS.viewMode, mode);
   refresh();
@@ -19,6 +21,7 @@ export const setViewMode = (mode) => {
 
 export const setThumbSize = (size) => {
   if (!THUMB_SIZES.includes(size)) return;
+  clearMediaRestore();
   state.thumbSize = size;
   localStorage.setItem(STORAGE_KEYS.thumbSize, String(size));
   refresh();
@@ -27,6 +30,7 @@ export const setThumbSize = (size) => {
 export const setZoomStep = ({ mode, size }) => {
   if (!VIEW_MODES.includes(mode) || !isViewEnabled(mode)) return;
   if (mode === 'thumbnails' && !THUMB_SIZES.includes(size)) return;
+  clearMediaRestore();
 
   state.viewMode = mode;
   if (mode === 'thumbnails') {

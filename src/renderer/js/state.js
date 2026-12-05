@@ -23,6 +23,8 @@ export const state = {
   thumbSize: THUMB_SIZES.includes(storedSize) ? storedSize : DEFAULT_THUMB_SIZE,
   // Column view shows every folder from columnRoot down to the current path.
   columnRoot: null,
+  // View to return to after leaving a media folder.
+  mediaRestore: null,
   infoOpen: localStorage.getItem(STORAGE_KEYS.infoOpen) === 'true',
   // Filled from the main process before the first render.
   settings: null,

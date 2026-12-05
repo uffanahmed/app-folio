@@ -139,3 +139,12 @@ test('arrangeEntries buckets by modified date', async () => {
   const groups = arrangeEntries(entries, { key: 'name', desc: false, groupKey: 'modified' }, now);
   assert.deepEqual(groups.map((g) => g.label), ['Earlier', 'Today']);
 });
+
+test('isMediaFolder needs at least 80% pictures or videos among files', async () => {
+  const { isMediaFolder } = await import('../src/renderer/js/utils/media.js');
+  const file = (name) => ({ name, isDirectory: false });
+  const media = ['a.jpg', 'b.png', 'c.mp4', 'd.mov'].map(file);
+  assert.equal(isMediaFolder([...media, file('notes.txt')]), true);
+  assert.equal(isMediaFolder([...media, file('x.txt'), file('y.txt')]), false);
+  assert.equal(isMediaFolder([{ name: 'sub', isDirectory: true }]), false);
+});

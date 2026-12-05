@@ -16,6 +16,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   colorScheme: 'macos-default',
   folderViewBehavior: 'last',
   defaultView: { mode: 'list', thumbSize: 128 },
+  mediaFolders: { enabled: false, view: 'gallery' },
   folderSortBehavior: 'last',
   defaultSort: { key: 'name', desc: false, groupKey: 'none', groupDesc: false },
   // Icon set id; null means "use the set marked isDefault".
@@ -63,6 +64,10 @@ function sanitizeSettings(raw = {}) {
         ? raw.defaultView.thumbSize
         : DEFAULT_SETTINGS.defaultView.thumbSize,
     },
+    mediaFolders: {
+      enabled: raw.mediaFolders?.enabled === true,
+      view: ['gallery', 'thumbnails'].includes(raw.mediaFolders?.view) ? raw.mediaFolders.view : DEFAULT_SETTINGS.mediaFolders.view,
+    },
     folderSortBehavior: FOLDER_VIEW_BEHAVIORS.includes(raw.folderSortBehavior)
       ? raw.folderSortBehavior
       : DEFAULT_SETTINGS.folderSortBehavior,
@@ -88,6 +93,7 @@ function mergeSettings(current, patch = {}) {
     toolbar: { ...current.toolbar, ...patch.toolbar },
     defaultView: { ...current.defaultView, ...patch.defaultView },
     defaultSort: { ...current.defaultSort, ...patch.defaultSort },
+    mediaFolders: { ...current.mediaFolders, ...patch.mediaFolders },
   });
 }
 

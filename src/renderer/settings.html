@@ -99,6 +99,22 @@
             </div>
           </div>
           <div class="setting-block">
+            <h2>Photo and video folders</h2>
+            <label class="toggle-row">
+              <span>
+                <span class="toggle-title">Treat media folders differently</span>
+                <span class="toggle-desc">When more than 80% of a folder's files are pictures or videos, open it in the view below. This overrides the default and last used view.</span>
+              </span>
+              <input type="checkbox" class="switch" id="media-toggle" />
+            </label>
+            <div class="default-view-controls" id="media-view-controls">
+              <label class="select-row">
+                <span><span class="toggle-title">Media folder view</span></span>
+                <select id="media-view"></select>
+              </label>
+            </div>
+          </div>
+          <div class="setting-block">
             <h2>Sorting and grouping</h2>
             <p class="hint">Use the default sort and group each time, or remember them separately for each folder.</p>
             <div class="view-behavior" role="radiogroup" aria-label="Folder sort behavior">

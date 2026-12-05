@@ -303,6 +303,13 @@ const fillSelect = (id, options, value, disabled) => {
   select.disabled = disabled;
 };
 
+const renderMediaFolders = () => {
+  const media = settings.mediaFolders;
+  $('media-toggle').checked = media.enabled;
+  const options = [['gallery', 'Gallery view'], ['thumbnails', 'Thumbnail view']].filter(([key]) => settings.views[key]);
+  fillSelect('media-view', options, media.view, !media.enabled);
+};
+
 const renderSorting = () => {
   const sort = settings.defaultSort;
   document.querySelectorAll('.sort-behavior-option').forEach((button) => {
@@ -337,6 +344,7 @@ const render = () => {
   renderIconSets();
   renderViews();
   renderSorting();
+  renderMediaFolders();
   renderToolbar();
   $('tabs-toggle').checked = settings.tabs;
 };
@@ -367,6 +375,8 @@ const bind = () => {
   $('default-sort-order').addEventListener('change', (e) => update({ defaultSort: { desc: e.target.value === 'desc' } }));
   $('default-group-key').addEventListener('change', (e) => update({ defaultSort: { groupKey: e.target.value } }));
   $('default-group-order').addEventListener('change', (e) => update({ defaultSort: { groupDesc: e.target.value === 'desc' } }));
+  $('media-toggle').addEventListener('change', (e) => update({ mediaFolders: { enabled: e.target.checked } }));
+  $('media-view').addEventListener('change', (e) => update({ mediaFolders: { view: e.target.value } }));
   $('tabs-toggle').addEventListener('change', (e) => update({ tabs: e.target.checked }));
   $('btn-open-icon-folder').addEventListener('click', () => api.openIconSetsFolder());
   $('btn-reload-icons').addEventListener('click', async () => {
