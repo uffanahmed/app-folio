@@ -99,3 +99,19 @@ test('zoom progression skips disabled views and maps Icon view to adjacent modes
   assert.deepEqual(nextZoomStep(steps, 'icons', 128, 1), { mode: 'thumbnails', size: 64 });
   assert.deepEqual(nextZoomStep(steps, 'icons', 128, -1), { mode: 'list' });
 });
+
+test('zoom layout keyframes move items and scale items only between grid modes', async () => {
+  const { createItemKeyframes } = await import('../src/renderer/js/ui/zoom-transition.js');
+  const from = { left: 10, top: 20, width: 120, height: 40 };
+  const to = { left: 130, top: 80, width: 60, height: 80 };
+
+  assert.deepEqual(createItemKeyframes(from, to), [
+    { transformOrigin: 'top left', transform: 'translate(-120px, -60px) scale(1, 1)' },
+    { transformOrigin: 'top left', transform: 'translate(0, 0) scale(1, 1)' },
+  ]);
+  assert.deepEqual(createItemKeyframes(from, to, true), [
+    { transformOrigin: 'top left', transform: 'translate(-120px, -60px) scale(2, 0.5)' },
+    { transformOrigin: 'top left', transform: 'translate(0, 0) scale(1, 1)' },
+  ]);
+  assert.equal(createItemKeyframes(from, from), null);
+});

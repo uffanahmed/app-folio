@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { state, sortOptions } from '../state.js';
 import { formatDate, formatSize, isInside, ancestorDirs } from '../utils/format.js';
 import { sortEntries } from '../utils/sort.js';
-import { on } from '../events/bus.js';
+import { emit, on } from '../events/bus.js';
 import { createItem } from './file-list.js';
 import { createLargePreview, kindLabel } from './large-preview.js';
 
@@ -40,6 +40,7 @@ const renderAncestors = async () => {
   el.ancestorColumns.hidden = dirs.length === 0;
   el.ancestorColumns.querySelectorAll('li.open').forEach((li) => li.scrollIntoView({ block: 'nearest' }));
   el.browser.scrollLeft = el.browser.scrollWidth;
+  emit('columns-layout-ready');
 };
 
 const detail = (label, value) => {
@@ -87,6 +88,7 @@ const reset = () => {
   el.columnPreview.hidden = true;
   el.columnPreview.replaceChildren();
   previewPath = null;
+  emit('columns-layout-ready');
 };
 
 export const initColumns = ({ navigate, selectOnly }) => {
