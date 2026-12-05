@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { mountIcons } from './ui/icons.js';
+import { applyAppearance, loadColorSchemes } from './utils/color-schemes.js';
 
 const versionRow = (label, value) => {
   const dt = document.createElement('dt');
@@ -18,7 +19,21 @@ const init = async () => {
   });
   btn.focus();
 
-  const info = await api.appInfo();
+  const [info, initialSettings, colors] = await Promise.all([
+    api.appInfo(),
+    api.getSettings(),
+    loadColorSchemes(),
+  ]);
+  let settings = initialSettings;
+  colors.errors.forEach((message) => console.error(message));
+  applyAppearance(settings, colors.schemes);
+  api.onSettingsChanged((next) => {
+    settings = next;
+    applyAppearance(settings, colors.schemes);
+  });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    applyAppearance(settings, colors.schemes);
+  });
   document.getElementById('app-name').textContent = info.name;
   document.getElementById('app-version').textContent = `Version ${info.version}`;
   document.getElementById('app-description').textContent =

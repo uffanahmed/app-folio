@@ -154,15 +154,33 @@ function openInTerminal(dirPath) {
 
 const revealLabel = isMac ? 'Reveal in Finder' : 'Show in Folder';
 
-// Sidebar favorites only get navigation-style items.
+// Sidebar groups manage their tree, while pinned paths retain navigation actions.
 function sidebarItems(payload, { tabsEnabled }, send) {
+  if (payload.itemType === 'root') {
+    return [{ label: 'New Group', click: send('createRootGroup') }];
+  }
+  if (payload.itemType === 'group') {
+    return [
+      { label: 'New Group Inside', click: send('createChildGroup') },
+      { label: 'Rename Group…', click: send('renameGroup') },
+      { type: 'separator' },
+      { label: 'Remove Group', click: send('removeNode') },
+    ];
+  }
+
   const [favPath] = payload.paths;
   return [
     { label: 'Open', click: send('open') },
-    ...(tabsEnabled ? [{ label: 'Open in New Tab', click: send('openInNewTab') }] : []),
+    ...(tabsEnabled && payload.isDirectory ? [{ label: 'Open in New Tab', click: send('openInNewTab') }] : []),
     { type: 'separator' },
     { label: revealLabel, click: () => shell.showItemInFolder(favPath) },
     { label: 'Copy Path', click: () => clipboard.writeText(favPath) },
+    ...(payload.itemType === 'favorite'
+      ? [
+          { type: 'separator' },
+          { label: 'Remove from Favorites', click: send('removeNode') },
+        ]
+      : []),
   ];
 }
 

@@ -1,0 +1,40 @@
+{
+  "schemes": [
+    {
+      "id": "macos-default",
+      "label": "macOS Default",
+      "description": "Blue and purple accents inspired by macOS.",
+      "colors": {
+        "light": { "primary": "#007AFF", "secondary": "#5856D6" },
+        "dark": { "primary": "#0A84FF", "secondary": "#BF5AF2" }
+      }
+    },
+    {
+      "id": "ocean",
+      "label": "Ocean",
+      "description": "Cool blue and teal accents.",
+      "colors": {
+        "light": { "primary": "#007C91", "secondary": "#00A6A6" },
+        "dark": { "primary": "#5AC8FA", "secondary": "#64D2FF" }
+      }
+    },
+    {
+      "id": "forest",
+      "label": "Forest",
+      "description": "Fresh green accents.",
+      "colors": {
+        "light": { "primary": "#2E7D32", "secondary": "#558B2F" },
+        "dark": { "primary": "#30D158", "secondary": "#A8E063" }
+      }
+    },
+    {
+      "id": "sunset",
+      "label": "Sunset",
+      "description": "Warm coral and orange accents.",
+      "colors": {
+        "light": { "primary": "#C2475C", "secondary": "#E17837" },
+        "dark": { "primary": "#FF6961", "secondary": "#FF9F0A" }
+      }
+    }
+  ]
+}

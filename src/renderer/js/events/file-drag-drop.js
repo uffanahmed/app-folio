@@ -36,6 +36,8 @@ const clearDropTargets = () => {
   document.querySelectorAll('.drop-target').forEach((node) => node.classList.remove('drop-target'));
 };
 
+const favoriteDropTarget = (target) => target.closest('li[data-group-id], li[data-path]');
+
 const dragOver = (event, target) => {
   if (!hasFolioPaths(event.dataTransfer)) return;
   event.preventDefault();
@@ -53,6 +55,20 @@ const reportTransfer = (mode, result, destinationLabel) => {
     ? `${summary}; ${result.errors.length} failed: ${result.errors[0].message}`
     : summary;
   setStatus(message, result.errors.length > 0);
+};
+
+const addToFavoriteGroup = async (paths, group) => {
+  const label = group.querySelector('.side-label')?.textContent || 'Favorites';
+  try {
+    const result = await api.addFavoriteItems(group.dataset.groupId, paths);
+    if (result.added) {
+      setStatus(`Added ${result.added} item${result.added === 1 ? '' : 's'} to ${label}`);
+    } else {
+      setStatus(`These items are already in ${label}`);
+    }
+  } catch (error) {
+    setStatus(`Could not add items to ${label}: ${error.message}`, true);
+  }
 };
 
 const transferTo = async (paths, destination, destinationLabel, tabId = null) => {
@@ -77,14 +93,22 @@ const transferTo = async (paths, destination, destinationLabel, tabId = null) =>
 };
 
 const onFavoriteDrop = (event) => {
-  const favorite = event.target.closest('li[data-path]');
-  if (!favorite) return;
+  const target = favoriteDropTarget(event.target);
+  if (!target) return;
   event.preventDefault();
   const paths = getDraggedPaths(event.dataTransfer);
   clearDropTargets();
   if (!paths.length) return;
-  const label = favorite.querySelector('.side-label')?.textContent || favorite.dataset.path;
-  void transferTo(paths, favorite.dataset.path, label);
+  if (target.dataset.groupId) {
+    void addToFavoriteGroup(paths, target);
+    return;
+  }
+  if (target.dataset.isDirectory === 'false') {
+    setStatus('Drop items onto a folder or group');
+    return;
+  }
+  const label = target.querySelector('.side-label')?.textContent || target.dataset.path;
+  void transferTo(paths, target.dataset.path, label);
 };
 
 const onTabDrop = (event) => {
@@ -106,16 +130,16 @@ export const initFileDragDrop = () => {
   el.list.addEventListener('dragend', clearDropTargets);
 
   el.favorites.addEventListener('dragenter', (event) => {
-    const favorite = event.target.closest('li[data-path]');
-    if (favorite) dragOver(event, favorite);
+    const target = favoriteDropTarget(event.target);
+    if (target) dragOver(event, target);
   });
   el.favorites.addEventListener('dragover', (event) => {
-    const favorite = event.target.closest('li[data-path]');
-    if (favorite) dragOver(event, favorite);
+    const target = favoriteDropTarget(event.target);
+    if (target) dragOver(event, target);
   });
   el.favorites.addEventListener('dragleave', (event) => {
-    const favorite = event.target.closest('li[data-path]');
-    if (favorite && !favorite.contains(event.relatedTarget)) favorite.classList.remove('drop-target');
+    const target = favoriteDropTarget(event.target);
+    if (target && !target.contains(event.relatedTarget)) target.classList.remove('drop-target');
   });
   el.favorites.addEventListener('drop', onFavoriteDrop);
 

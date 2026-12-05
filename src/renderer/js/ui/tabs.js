@@ -2,6 +2,7 @@ import { el } from '../dom.js';
 import { state } from '../state.js';
 import { load } from '../navigation.js';
 import { tabsEnabled } from '../settings.js';
+import { resolveDefaultView } from '../utils/default-view.js';
 import { svg } from './icons.js';
 
 // Each tab owns its own location, history and selection. The active tab's data lives in `state`;
@@ -19,6 +20,8 @@ const snapshot = () => ({
   anchor: state.anchor,
   cursor: state.cursor,
   columnRoot: state.columnRoot,
+  viewMode: state.viewMode,
+  thumbSize: state.thumbSize,
 });
 
 const restore = (tab) => {
@@ -29,6 +32,8 @@ const restore = (tab) => {
   state.anchor = tab.anchor;
   state.cursor = tab.cursor;
   state.columnRoot = tab.columnRoot;
+  state.viewMode = tab.viewMode;
+  state.thumbSize = tab.thumbSize;
 };
 
 const ensureActiveTab = () => {
@@ -66,6 +71,9 @@ export const getTabPath = (id) => {
 export const openTab = (dirPath) => {
   ensureActiveTab();
   saveActive();
+  const initialView = state.settings?.folderViewBehavior === 'default'
+    ? resolveDefaultView()
+    : { mode: state.viewMode, thumbSize: state.thumbSize };
   const tab = {
     id: nextId++,
     path: dirPath,
@@ -75,6 +83,8 @@ export const openTab = (dirPath) => {
     anchor: null,
     cursor: null,
     columnRoot: null,
+    viewMode: initialView.mode,
+    thumbSize: initialView.thumbSize,
   };
   const index = tabs.findIndex((t) => t.id === activeId);
   tabs.splice(index + 1, 0, tab);

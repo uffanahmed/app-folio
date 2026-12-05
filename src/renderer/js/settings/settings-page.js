@@ -2,6 +2,7 @@ import { api } from '../api.js';
 import { mountIcons } from '../ui/icons.js';
 import { mediaUrl } from '../utils/media.js';
 import { pickIconSet } from '../utils/icon-resolver.js';
+import { applyAppearance, loadColorSchemes } from '../utils/color-schemes.js';
 
 const VIEW_OPTIONS = [
   ['list', 'List view', 'Rows with name, date and size columns.'],
@@ -9,6 +10,20 @@ const VIEW_OPTIONS = [
   ['thumbnails', 'Thumbnail view', 'Image and video thumbnails with adjustable size.'],
   ['gallery', 'Gallery view', 'A large preview with a filmstrip of items below.'],
   ['columns', 'Column view', 'Browse nested folders side by side.'],
+];
+
+const DENSITY_OPTIONS = [
+  ['comfortable', 'Comfortable', 'More space between items.'],
+  ['default', 'Default', 'Balanced spacing for everyday browsing.'],
+  ['compact', 'Compact', 'Fit more items on screen.'],
+];
+
+const THUMB_SIZES = [
+  [64, 'Small'],
+  [96, 'Medium'],
+  [128, 'Large'],
+  [192, 'Huge'],
+  [256, 'Extra Large'],
 ];
 
 const TOOLBAR_OPTIONS = [
@@ -29,6 +44,7 @@ const $ = (id) => document.getElementById(id);
 
 let settings = null;
 let iconSets = { sets: [], errors: [] };
+let colorSchemes = { schemes: [], errors: [] };
 
 const update = async (patch) => {
   settings = await api.updateSettings(patch);
@@ -67,6 +83,87 @@ const renderTheme = () => {
     card.classList.toggle('active', active);
     card.setAttribute('aria-checked', String(active));
   });
+};
+
+const choiceCard = ({ value, title, description, selected, group }) => {
+  const card = document.createElement('button');
+  card.type = 'button';
+  card.className = 'choice-card';
+  card.classList.toggle('active', selected);
+  card.dataset.value = value;
+  card.setAttribute('role', 'radio');
+  card.setAttribute('aria-checked', String(selected));
+
+  const heading = document.createElement('span');
+  heading.className = 'toggle-title';
+  heading.textContent = title;
+  const detail = document.createElement('span');
+  detail.className = 'toggle-desc';
+  detail.textContent = description;
+  card.append(heading, detail);
+  card.addEventListener('click', () => update({ [group]: value }));
+  return card;
+};
+
+const renderDensity = () => {
+  $('density-cards').replaceChildren(
+    ...DENSITY_OPTIONS.map(([value, title, description]) =>
+      choiceCard({ value, title, description, selected: settings.density === value, group: 'density' }),
+    ),
+  );
+};
+
+const colorSchemeCard = (scheme) => {
+  const selectedScheme = colorSchemes.schemes.find((item) => item.id === settings.colorScheme) ?? colorSchemes.schemes[0];
+  const selected = selectedScheme?.id === scheme.id;
+  const appearance = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  const card = document.createElement('button');
+  card.type = 'button';
+  card.className = 'color-scheme-card';
+  card.classList.toggle('active', selected);
+  card.setAttribute('role', 'radio');
+  card.setAttribute('aria-checked', String(selected));
+
+  const head = document.createElement('span');
+  head.className = 'color-scheme-head';
+  const name = document.createElement('span');
+  name.className = 'toggle-title';
+  name.textContent = scheme.label;
+  const swatches = document.createElement('span');
+  swatches.className = 'color-scheme-swatches';
+  for (const key of ['primary', 'secondary']) {
+    const swatch = document.createElement('span');
+    swatch.className = 'color-swatch';
+    swatch.title = `${key[0].toUpperCase()}${key.slice(1)}: ${scheme.colors[appearance][key]}`;
+    swatch.style.setProperty('--swatch-color', scheme.colors[appearance][key]);
+    swatches.append(swatch);
+  }
+  head.append(name, swatches);
+
+  const description = document.createElement('span');
+  description.className = 'toggle-desc';
+  description.textContent = scheme.description;
+  card.append(head, description);
+  card.addEventListener('click', () => update({ colorScheme: scheme.id }));
+  return card;
+};
+
+const renderColorSchemes = () => {
+  $('color-scheme-list').replaceChildren(...colorSchemes.schemes.map(colorSchemeCard));
+  const errors = $('color-scheme-errors');
+  errors.hidden = colorSchemes.errors.length === 0;
+  errors.replaceChildren(...colorSchemes.errors.map((message) => {
+    const p = document.createElement('p');
+    p.textContent = message;
+    return p;
+  }));
+};
+
+const renderAppearance = () => {
+  renderTheme();
+  renderDensity();
+  renderColorSchemes();
+  applyAppearance(settings, colorSchemes.schemes);
 };
 
 const previewStrip = (set) => {
@@ -157,6 +254,37 @@ const renderViews = () => {
       });
     }),
   );
+
+  const behavior = settings.folderViewBehavior;
+  document.querySelectorAll('.view-behavior-option').forEach((button) => {
+    const active = button.dataset.behavior === behavior;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-checked', String(active));
+  });
+
+  const modeSelect = $('default-view-mode');
+  modeSelect.replaceChildren(
+    ...VIEW_OPTIONS.map(([key, title]) => {
+      const option = document.createElement('option');
+      option.value = key;
+      option.textContent = title;
+      option.disabled = !settings.views[key];
+      return option;
+    }),
+  );
+  modeSelect.value = settings.defaultView.mode;
+  const controlsDisabled = behavior !== 'default';
+  const thumbSelect = $('default-thumb-size');
+  thumbSelect.replaceChildren(...THUMB_SIZES.map(([value, label]) => {
+    const option = document.createElement('option');
+    option.value = String(value);
+    option.textContent = label;
+    return option;
+  }));
+  modeSelect.disabled = controlsDisabled;
+  thumbSelect.disabled = controlsDisabled || settings.defaultView.mode !== 'thumbnails';
+  thumbSelect.value = String(settings.defaultView.thumbSize);
+  $('default-thumb-size-row').classList.toggle('disabled', controlsDisabled || settings.defaultView.mode !== 'thumbnails');
 };
 
 const renderToolbar = () => {
@@ -175,7 +303,7 @@ const renderToolbar = () => {
 };
 
 const render = () => {
-  renderTheme();
+  renderAppearance();
   renderIconSets();
   renderViews();
   renderToolbar();
@@ -192,6 +320,15 @@ const showSection = (name) => {
 const bind = () => {
   document.querySelectorAll('.nav-item').forEach((btn) => btn.addEventListener('click', () => showSection(btn.dataset.section)));
   document.querySelectorAll('.theme-card').forEach((card) => card.addEventListener('click', () => update({ theme: card.dataset.theme })));
+  document.querySelectorAll('.view-behavior-option').forEach((button) =>
+    button.addEventListener('click', () => update({ folderViewBehavior: button.dataset.behavior })),
+  );
+  $('default-view-mode').addEventListener('change', (event) =>
+    update({ defaultView: { mode: event.target.value } }),
+  );
+  $('default-thumb-size').addEventListener('change', (event) =>
+    update({ defaultView: { thumbSize: Number(event.target.value) } }),
+  );
   $('tabs-toggle').addEventListener('change', (e) => update({ tabs: e.target.checked }));
   $('btn-open-icon-folder').addEventListener('click', () => api.openIconSetsFolder());
   $('btn-reload-icons').addEventListener('click', async () => {
@@ -211,11 +348,19 @@ const bind = () => {
     iconSets = next;
     render();
   });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    applyAppearance(settings, colorSchemes.schemes);
+    renderColorSchemes();
+  });
 };
 
 const init = async () => {
   mountIcons();
-  [settings, iconSets] = await Promise.all([api.getSettings(), api.listIconSets()]);
+  [settings, iconSets, colorSchemes] = await Promise.all([
+    api.getSettings(),
+    api.listIconSets(),
+    loadColorSchemes(),
+  ]);
   bind();
   render();
 };

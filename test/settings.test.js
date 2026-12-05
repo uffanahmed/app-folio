@@ -9,6 +9,8 @@ const { loadIconSets } = require('../src/main/icon-sets');
 test('sanitizeSettings drops invalid values and keeps at least one view', () => {
   const result = sanitizeSettings({
     theme: 'neon',
+    density: 'super-compact',
+    folderViewBehavior: 'sometimes',
     views: { list: false, icons: false, thumbnails: false, gallery: false, columns: false },
     toolbar: { copy: 'yes', info: true },
     tabs: 1,
@@ -18,15 +20,38 @@ test('sanitizeSettings drops invalid values and keeps at least one view', () => 
   assert.equal(result.toolbar.copy, DEFAULT_SETTINGS.toolbar.copy);
   assert.equal(result.toolbar.info, true);
   assert.equal(result.tabs, DEFAULT_SETTINGS.tabs);
+  assert.equal(result.density, DEFAULT_SETTINGS.density);
+  assert.equal(result.folderViewBehavior, DEFAULT_SETTINGS.folderViewBehavior);
 });
 
 test('mergeSettings patches nested groups without losing siblings', () => {
-  const merged = mergeSettings(sanitizeSettings(), { views: { gallery: false }, toolbar: { trash: true }, theme: 'dark' });
+  const merged = mergeSettings(sanitizeSettings(), {
+    views: { gallery: false },
+    toolbar: { trash: true },
+    defaultView: { mode: 'thumbnails', thumbSize: 192 },
+    folderViewBehavior: 'default',
+    density: 'compact',
+    colorScheme: 'ocean',
+    theme: 'dark',
+  });
   assert.equal(merged.theme, 'dark');
+  assert.equal(merged.density, 'compact');
+  assert.equal(merged.colorScheme, 'ocean');
+  assert.equal(merged.folderViewBehavior, 'default');
   assert.equal(merged.views.gallery, false);
   assert.equal(merged.views.list, true);
   assert.equal(merged.toolbar.trash, true);
   assert.equal(merged.toolbar.refresh, DEFAULT_SETTINGS.toolbar.refresh);
+  assert.deepEqual(merged.defaultView, { mode: 'thumbnails', thumbSize: 192 });
+  assert.equal(mergeSettings(merged, { defaultView: { thumbSize: 64 } }).defaultView.mode, 'thumbnails');
+});
+
+test('default view falls back to the first enabled mode and a valid thumbnail size', () => {
+  const result = sanitizeSettings({
+    views: { list: false, icons: true, thumbnails: true, gallery: true, columns: true },
+    defaultView: { mode: 'list', thumbSize: 999 },
+  });
+  assert.deepEqual(result.defaultView, { mode: 'icons', thumbSize: 128 });
 });
 
 test('settings store persists updates and survives a corrupt file', async () => {

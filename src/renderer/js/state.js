@@ -25,6 +25,7 @@ export const state = {
   // Filled from the main process before the first render.
   settings: null,
   iconSets: [],
+  colorSchemes: [],
   activeIconSet: null,
   defaultIconSet: null,
 };

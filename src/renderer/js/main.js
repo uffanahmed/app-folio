@@ -2,8 +2,9 @@ import { el } from './dom.js';
 import { api } from './api.js';
 import { state } from './state.js';
 import { navigate, goBack, goForward, goUp, refresh, toggleHidden } from './navigation.js';
-import { renderSidebar, toggleSidebar } from './ui/sidebar.js';
+import { handleSidebarContextAction, initSidebar, renderSidebar, toggleSidebar } from './ui/sidebar.js';
 import { setViewMode, setThumbSize, sortBy } from './ui/view-options.js';
+import { applyDefaultView } from './utils/default-view.js';
 import { initAddressBar, startEditing } from './ui/address-bar.js';
 import { mountIcons } from './ui/icons.js';
 import { renderToolbar } from './ui/toolbar.js';
@@ -41,14 +42,17 @@ const bindToolbar = () => {
   el.thumbSize.addEventListener('change', () => setThumbSize(Number(el.thumbSize.value)));
 };
 
-const onContextAction = ({ action, source, paths, pasteTarget, openInTabPath }) => {
-  // Sidebar favourites are not in the current folder listing, so "Open" navigates directly.
-  if (source === 'sidebar' && action === 'open') return navigate(paths[0]);
+const onContextAction = (payload) => {
+  const { action, source, paths, pasteTarget, openInTabPath } = payload;
+  if (source === 'sidebar') return handleSidebarContextAction(payload);
   return runAction(action, { paths, pasteTarget, openInTabPath });
 };
 
 const bindMenu = () => {
   api.onContextAction(onContextAction);
+  api.onFavoritesChanged(() => {
+    void renderSidebar(navigate);
+  });
 
   api.onMenu('menu:back', goBack);
   api.onMenu('menu:forward', goForward);
@@ -72,11 +76,18 @@ const bindMenu = () => {
 };
 
 // Re-applied whenever settings or icon sets change in the Settings window.
-const applySettings = () => {
+const applySettings = ({ previous } = {}) => {
   const views = enabledViews();
   if (!views.includes(state.viewMode)) {
     setViewMode(views[0]);
   }
+  const defaultViewChanged = previous
+    && state.settings.folderViewBehavior === 'default'
+    && (
+      previous.folderViewBehavior !== 'default'
+      || JSON.stringify(previous.defaultView) !== JSON.stringify(state.settings.defaultView)
+    );
+  if (defaultViewChanged) applyDefaultView();
   setTabsEnabled(tabsEnabled());
   renderToolbar();
   renderList();
@@ -98,6 +109,7 @@ const init = async () => {
   initTabs();
   initInfoPanel();
   initPanelResizers();
+  initSidebar();
   initGallery();
   initColumns({ navigate, selectOnly });
   bindToolbar();

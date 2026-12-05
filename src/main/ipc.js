@@ -95,6 +95,46 @@ function registerFileIpc() {
   });
 }
 
+function registerFavoriteIpc({ favoritesStore, windows }) {
+  const notifyChanged = () => windows.broadcast('favorites:changed');
+
+  ipcMain.handle('favorites:groups', () => favoritesStore.getGroups());
+  ipcMain.handle('favorites:create-group', (_event, parentId, name) => {
+    if (parentId !== null && typeof parentId !== 'string') throw new TypeError('Parent group id must be a string or null');
+    if (typeof name !== 'string') throw new TypeError('Group name must be a string');
+    const group = favoritesStore.createGroup(parentId, name);
+    notifyChanged();
+    return group;
+  });
+  ipcMain.handle('favorites:add-items', async (_event, groupId, paths) => {
+    if (typeof groupId !== 'string') throw new TypeError('Destination group id must be a string');
+    if (!Array.isArray(paths) || !paths.every((item) => typeof item === 'string' && item)) {
+      throw new TypeError('Favorite paths must be an array of file paths');
+    }
+
+    const items = await Promise.all(
+      [...new Set(paths)].map(async (targetPath) => {
+        const info = await fileService.getInfo(targetPath);
+        return { path: targetPath, name: info.name, isDirectory: info.isDirectory };
+      }),
+    );
+    const result = favoritesStore.addItems(groupId, items);
+    if (result.added) notifyChanged();
+    return result;
+  });
+  ipcMain.handle('favorites:rename-group', (_event, id, name) => {
+    if (typeof id !== 'string' || typeof name !== 'string') throw new TypeError('Group id and name must be strings');
+    const group = favoritesStore.renameGroup(id, name);
+    notifyChanged();
+    return group;
+  });
+  ipcMain.handle('favorites:delete-node', (_event, id) => {
+    if (typeof id !== 'string') throw new TypeError('Favorite id must be a string');
+    favoritesStore.deleteNode(id);
+    notifyChanged();
+  });
+}
+
 function registerAppIpc({ settingsStore, iconSets, windows }) {
   ipcMain.on('context:show', (event, payload) => {
     const win = BrowserWindow.fromWebContents(event.sender);
@@ -128,6 +168,7 @@ function registerAppIpc({ settingsStore, iconSets, windows }) {
 
 function registerIpc(services) {
   registerFileIpc();
+  registerFavoriteIpc(services);
   registerAppIpc(services);
 }
 

@@ -2,6 +2,7 @@ import { api } from './api.js';
 import { state } from './state.js';
 import { VIEW_MODES } from './config.js';
 import { pickIconSet } from './utils/icon-resolver.js';
+import { applyAppearance, loadColorSchemes } from './utils/color-schemes.js';
 
 export const enabledViews = () => VIEW_MODES.filter((mode) => state.settings?.views?.[mode] !== false);
 
@@ -17,18 +18,30 @@ const resolveIconSets = () => {
 };
 
 export const loadSettings = async () => {
-  const [settings, iconSets] = await Promise.all([api.getSettings(), api.listIconSets()]);
+  const [settings, iconSets, colors] = await Promise.all([
+    api.getSettings(),
+    api.listIconSets(),
+    loadColorSchemes(),
+  ]);
   state.settings = settings;
   state.iconSets = iconSets.sets;
+  state.colorSchemes = colors.schemes;
+  colors.errors.forEach((message) => console.error(message));
   resolveIconSets();
+  applyAppearance(settings, state.colorSchemes);
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    applyAppearance(state.settings, state.colorSchemes);
+  });
 };
 
 // Settings are edited in a separate window; the main process pushes every change here.
 export const watchSettings = (onChange) => {
   api.onSettingsChanged((settings) => {
+    const previous = state.settings;
     state.settings = settings;
     resolveIconSets();
-    onChange();
+    applyAppearance(settings, state.colorSchemes);
+    onChange({ previous, settings });
   });
   api.onIconSetsChanged(({ sets }) => {
     state.iconSets = sets;

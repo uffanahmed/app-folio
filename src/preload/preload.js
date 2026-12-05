@@ -30,6 +30,12 @@ const subscribe = (channel, callback) => {
 contextBridge.exposeInMainWorld('folio', {
   home: () => ipcRenderer.invoke('fs:home'),
   favorites: () => ipcRenderer.invoke('fs:favorites'),
+  favoriteGroups: () => ipcRenderer.invoke('favorites:groups'),
+  createFavoriteGroup: (parentId, name) => ipcRenderer.invoke('favorites:create-group', parentId, name),
+  addFavoriteItems: (groupId, paths) => ipcRenderer.invoke('favorites:add-items', groupId, paths),
+  renameFavoriteGroup: (id, name) => ipcRenderer.invoke('favorites:rename-group', id, name),
+  deleteFavoriteNode: (id) => ipcRenderer.invoke('favorites:delete-node', id),
+  onFavoritesChanged: (callback) => subscribe('favorites:changed', callback),
   list: (dirPath, options) => ipcRenderer.invoke('fs:list', dirPath, options),
   stat: (targetPath) => ipcRenderer.invoke('fs:stat', targetPath),
   info: (targetPath) => ipcRenderer.invoke('fs:info', targetPath),

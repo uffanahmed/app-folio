@@ -3,9 +3,17 @@ const path = require('node:path');
 const { EventEmitter } = require('node:events');
 
 const THEMES = ['system', 'light', 'dark'];
+const DENSITIES = ['comfortable', 'default', 'compact'];
+const VIEW_MODES = ['list', 'icons', 'thumbnails', 'gallery', 'columns'];
+const THUMB_SIZES = [64, 96, 128, 192, 256];
+const FOLDER_VIEW_BEHAVIORS = ['default', 'last'];
 
 const DEFAULT_SETTINGS = Object.freeze({
   theme: 'system',
+  density: 'default',
+  colorScheme: 'macos-default',
+  folderViewBehavior: 'last',
+  defaultView: { mode: 'list', thumbSize: 128 },
   // Icon set id; null means "use the set marked isDefault".
   iconSet: null,
   views: { list: true, icons: true, thumbnails: true, gallery: true, columns: true },
@@ -34,9 +42,23 @@ const pickBooleans = (source, defaults) =>
 function sanitizeSettings(raw = {}) {
   const views = pickBooleans(raw.views, DEFAULT_SETTINGS.views);
   if (!Object.values(views).some(Boolean)) views.list = true;
+  const defaultMode = VIEW_MODES.includes(raw.defaultView?.mode) && views[raw.defaultView.mode]
+    ? raw.defaultView.mode
+    : VIEW_MODES.find((mode) => views[mode]);
 
   return {
     theme: THEMES.includes(raw.theme) ? raw.theme : DEFAULT_SETTINGS.theme,
+    density: DENSITIES.includes(raw.density) ? raw.density : DEFAULT_SETTINGS.density,
+    colorScheme: typeof raw.colorScheme === 'string' && raw.colorScheme ? raw.colorScheme : DEFAULT_SETTINGS.colorScheme,
+    folderViewBehavior: FOLDER_VIEW_BEHAVIORS.includes(raw.folderViewBehavior)
+      ? raw.folderViewBehavior
+      : DEFAULT_SETTINGS.folderViewBehavior,
+    defaultView: {
+      mode: defaultMode,
+      thumbSize: THUMB_SIZES.includes(raw.defaultView?.thumbSize)
+        ? raw.defaultView.thumbSize
+        : DEFAULT_SETTINGS.defaultView.thumbSize,
+    },
     iconSet: typeof raw.iconSet === 'string' && raw.iconSet ? raw.iconSet : null,
     views,
     toolbar: pickBooleans(raw.toolbar, DEFAULT_SETTINGS.toolbar),
@@ -51,6 +73,7 @@ function mergeSettings(current, patch = {}) {
     ...patch,
     views: { ...current.views, ...patch.views },
     toolbar: { ...current.toolbar, ...patch.toolbar },
+    defaultView: { ...current.defaultView, ...patch.defaultView },
   });
 }
 

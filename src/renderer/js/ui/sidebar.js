@@ -5,6 +5,7 @@ import { svg } from './icons.js';
 import { openTab } from './tabs.js';
 import { tabsEnabled } from '../settings.js';
 import { syncPanelResizers } from './panel-resize.js';
+import { setStatus } from './status.js';
 
 const ICON_FOR_FAVORITE = {
   Home: 'home',
@@ -15,6 +16,9 @@ const ICON_FOR_FAVORITE = {
   Music: 'music',
   Movies: 'movie',
 };
+const collapsedGroups = new Set();
+let selectFavorite = null;
+let renderToken = 0;
 
 export const updateSidebarActive = () => {
   el.favorites.querySelectorAll('li').forEach((li) => {
@@ -22,35 +26,169 @@ export const updateSidebarActive = () => {
   });
 };
 
-const createFavoriteItem = (fav, onSelect) => {
+const createFavoriteItem = (fav, onSelect, { custom = false, parentGroupId = null } = {}) => {
   const li = document.createElement('li');
+  li.dataset.favoriteType = custom ? 'favorite' : 'builtin';
+  li.dataset.isDirectory = String(fav.isDirectory !== false);
   li.title = fav.path;
   li.dataset.path = fav.path;
+  if (custom) {
+    li.dataset.favoriteId = fav.id;
+    li.dataset.parentGroupId = parentGroupId;
+  }
 
   const icon = document.createElement('span');
   icon.className = 'side-icon';
-  icon.innerHTML = svg(ICON_FOR_FAVORITE[fav.name] ?? 'folder');
+  icon.innerHTML = svg(custom ? (fav.isDirectory ? 'folder' : 'document') : (ICON_FOR_FAVORITE[fav.name] ?? 'folder'));
 
   const label = document.createElement('span');
   label.className = 'side-label';
   label.textContent = fav.name;
 
   li.append(icon, label);
-  li.addEventListener('click', () => onSelect(fav.path));
-  li.addEventListener('auxclick', (e) => {
-    if (e.button === 1 && tabsEnabled()) openTab(fav.path);
+  li.addEventListener('click', async () => {
+    if (fav.isDirectory === false) {
+      try {
+        const error = await api.open(fav.path);
+        if (error) setStatus(`Could not open "${fav.name}": ${error}`, true);
+      } catch (error) {
+        setStatus(`Could not open "${fav.name}": ${error.message}`, true);
+      }
+      return;
+    }
+    onSelect(fav.path);
   });
-  li.addEventListener('contextmenu', (e) => {
-    e.preventDefault();
-    api.showContextMenu({ source: 'sidebar', paths: [fav.path], openInTabPath: fav.path, pasteTarget: fav.path });
+  li.addEventListener('auxclick', (e) => {
+    if (e.button === 1 && fav.isDirectory !== false && tabsEnabled()) openTab(fav.path);
   });
   return li;
 };
 
+const createGroupItem = (group, onSelect) => {
+  const li = document.createElement('li');
+  li.className = 'favorite-group';
+  li.dataset.favoriteType = 'group';
+  li.dataset.groupId = group.id;
+
+  const row = document.createElement('button');
+  row.className = 'favorite-group-row';
+  row.type = 'button';
+  row.setAttribute('aria-expanded', String(!collapsedGroups.has(group.id)));
+  row.setAttribute('aria-label', `${collapsedGroups.has(group.id) ? 'Expand' : 'Collapse'} ${group.name}`);
+
+  const toggle = document.createElement('span');
+  toggle.className = 'favorite-group-chevron';
+  toggle.innerHTML = svg('chevron');
+
+  const icon = document.createElement('span');
+  icon.className = 'side-icon';
+  icon.innerHTML = svg('folder');
+
+  const label = document.createElement('span');
+  label.className = 'side-label';
+  label.textContent = group.name;
+
+  const children = document.createElement('ul');
+  children.className = 'favorite-group-children';
+  children.hidden = collapsedGroups.has(group.id);
+  children.append(
+    ...group.children.map((child) =>
+      child.type === 'group'
+        ? createGroupItem(child, onSelect)
+        : createFavoriteItem(child, onSelect, { custom: true, parentGroupId: group.id }),
+    ),
+  );
+
+  const toggleGroup = () => {
+    if (children.hidden) collapsedGroups.delete(group.id);
+    else collapsedGroups.add(group.id);
+    children.hidden = !children.hidden;
+    row.setAttribute('aria-expanded', String(!children.hidden));
+    row.setAttribute('aria-label', `${children.hidden ? 'Expand' : 'Collapse'} ${group.name}`);
+  };
+  row.addEventListener('click', toggleGroup);
+  row.append(toggle, icon, label);
+  li.append(row, children);
+  return li;
+};
+
+export const initSidebar = () => {
+  el.sidebar.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
+    const item = event.target.closest('li[data-favorite-type]');
+    if (!item || !el.sidebar.contains(item)) {
+      api.showContextMenu({ source: 'sidebar', itemType: 'root' });
+      return;
+    }
+
+    if (item.dataset.favoriteType === 'group') {
+      api.showContextMenu({
+        source: 'sidebar',
+        itemType: 'group',
+        groupId: item.dataset.groupId,
+        groupName: item.querySelector('.side-label')?.textContent,
+      });
+      return;
+    }
+
+    api.showContextMenu({
+      source: 'sidebar',
+      itemType: item.dataset.favoriteType,
+      paths: [item.dataset.path],
+      isDirectory: item.dataset.isDirectory === 'true',
+      favoriteId: item.dataset.favoriteId,
+      openInTabPath: item.dataset.isDirectory === 'true' ? item.dataset.path : null,
+      pasteTarget: item.dataset.path,
+    });
+  });
+};
+
 export const renderSidebar = async (onSelect) => {
-  const favorites = await api.favorites();
-  el.favorites.replaceChildren(...favorites.map((fav) => createFavoriteItem(fav, onSelect)));
+  selectFavorite = onSelect;
+  const token = ++renderToken;
+  const [favorites, groups] = await Promise.all([api.favorites(), api.favoriteGroups()]);
+  if (token !== renderToken) return;
+  el.favorites.replaceChildren(
+    ...favorites.map((fav) => createFavoriteItem(fav, onSelect)),
+    ...groups.map((group) => createGroupItem(group, onSelect)),
+  );
   updateSidebarActive();
+};
+
+export const handleSidebarContextAction = async ({ action, itemType, groupId, groupName, favoriteId, paths = [], isDirectory }) => {
+  const path = paths[0];
+  if (action === 'open') {
+    try {
+      if (isDirectory !== false) return selectFavorite?.(path);
+      const error = await api.open(path);
+      if (error) setStatus(`Could not open "${path}": ${error}`, true);
+    } catch (error) {
+      setStatus(`Could not open "${path}": ${error.message}`, true);
+    }
+    return undefined;
+  }
+  if (action === 'openInNewTab' && isDirectory && tabsEnabled()) return openTab(path);
+
+  try {
+    if (action === 'createRootGroup' || action === 'createChildGroup') {
+      const name = window.prompt('Name this group:');
+      if (name === null) return;
+      await api.createFavoriteGroup(action === 'createRootGroup' ? null : groupId, name);
+      setStatus(`Created group "${name.trim()}"`);
+    } else if (action === 'renameGroup') {
+      const name = window.prompt('Rename this group:', groupName ?? '');
+      if (name === null) return;
+      await api.renameFavoriteGroup(groupId, name);
+      setStatus(`Renamed group to "${name.trim()}"`);
+    } else if (action === 'removeNode') {
+      const label = itemType === 'group' ? `group "${groupName}" and all its contents` : 'this favorite';
+      if (!window.confirm(`Remove ${label}?`)) return;
+      await api.deleteFavoriteNode(itemType === 'group' ? groupId : favoriteId);
+      setStatus('Removed from Favorites');
+    }
+  } catch (error) {
+    setStatus(`Could not update Favorites: ${error.message}`, true);
+  }
 };
 
 export const toggleSidebar = () => {

@@ -4,12 +4,14 @@ import { parentOf } from './utils/format.js';
 import { renderList } from './views/file-list.js';
 import { renderToolbar } from './ui/toolbar.js';
 import { showError } from './ui/status.js';
+import { applyDefaultView } from './utils/default-view.js';
 
 export const load = async (dirPath) => {
   try {
     const result = await api.list(dirPath, { showHidden: state.showHidden });
     const changedFolder = result.path !== state.path;
     state.path = result.path;
+    if (changedFolder && state.settings?.folderViewBehavior === 'default') applyDefaultView();
     state.entries = result.entries;
     state.byPath = new Map(result.entries.map((e) => [e.path, e]));
     // Keep selection across refreshes, but drop items that no longer exist.

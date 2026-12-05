@@ -3,6 +3,7 @@ const { pathToFileURL } = require('node:url');
 const { app, BrowserWindow, Menu, protocol, net, nativeTheme } = require('electron');
 const { mediaPrivileges, registerMediaProtocol } = require('./media-protocol');
 const { createSettingsStore } = require('./settings-store');
+const { createFavoritesStore } = require('./favorites-store');
 const { loadIconSets, ensureUserIconDir } = require('./icon-sets');
 const { buildAppMenu } = require('./menu');
 const { registerIpc } = require('./ipc');
@@ -54,6 +55,8 @@ app.whenReady().then(() => {
 
   const settingsStore = createSettingsStore(path.join(app.getPath('userData'), 'settings.json'));
   nativeTheme.themeSource = settingsStore.load().theme;
+  const favoritesStore = createFavoritesStore(path.join(app.getPath('userData'), 'favorites.json'));
+  favoritesStore.load();
 
   const refreshMenu = () => Menu.setApplicationMenu(buildAppMenu({ settings: settingsStore.get(), windows }));
   settingsStore.onChange((settings) => {
@@ -62,7 +65,7 @@ app.whenReady().then(() => {
     windows.broadcast('settings:changed', settings);
   });
 
-  registerIpc({ settingsStore, iconSets: createIconSetsService(), windows });
+  registerIpc({ settingsStore, iconSets: createIconSetsService(), favoritesStore, windows });
   refreshMenu();
   windows.createMainWindow();
 

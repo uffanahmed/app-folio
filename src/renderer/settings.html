@@ -39,6 +39,17 @@
               <span class="theme-label">Dark</span>
             </button>
           </div>
+          <div class="setting-block">
+            <h2>Density</h2>
+            <p class="hint">Choose how much space appears between files and sidebar items.</p>
+            <div class="choice-cards density-cards" id="density-cards" role="radiogroup" aria-label="Density"></div>
+          </div>
+          <div class="setting-block">
+            <h2>Color scheme</h2>
+            <p class="hint">Choose primary and secondary accents. Add or edit options in <code>color-schemes.json</code>.</p>
+            <div class="color-scheme-list" id="color-scheme-list" role="radiogroup" aria-label="Color scheme"></div>
+            <div class="color-scheme-errors" id="color-scheme-errors" hidden></div>
+          </div>
         </section>
 
         <section class="panel" id="section-icons" hidden>
@@ -55,8 +66,38 @@
 
         <section class="panel" id="section-views" hidden>
           <h1>Views</h1>
-          <p class="lead">Choose which view modes appear in the toolbar. At least one must stay enabled.</p>
+          <p class="lead">Choose which view modes appear in the toolbar and how folders open.</p>
           <div class="check-list" id="view-checks"></div>
+          <div class="setting-block">
+            <h2>When opening folders</h2>
+            <p class="hint">Use the configured default view each time, or keep the view you last used.</p>
+            <div class="view-behavior" id="view-behavior" role="radiogroup" aria-label="Folder view behavior">
+              <button type="button" class="view-behavior-option" data-behavior="default" role="radio">
+                <span class="toggle-title">Default view</span>
+                <span class="toggle-desc">Use the selected default whenever a folder or new tab opens.</span>
+              </button>
+              <button type="button" class="view-behavior-option" data-behavior="last" role="radio">
+                <span class="toggle-title">Last used view</span>
+                <span class="toggle-desc">Keep using the view you were working in.</span>
+              </button>
+            </div>
+            <div class="default-view-controls" id="default-view-controls">
+              <label class="select-row">
+                <span>
+                  <span class="toggle-title">Default view</span>
+                  <span class="toggle-desc">Includes list, icons, thumbnails, gallery, and columns.</span>
+                </span>
+                <select id="default-view-mode"></select>
+              </label>
+              <label class="select-row" id="default-thumb-size-row">
+                <span>
+                  <span class="toggle-title">Thumbnail size</span>
+                  <span class="toggle-desc">Used when the default view is Thumbnail.</span>
+                </span>
+                <select id="default-thumb-size"></select>
+              </label>
+            </div>
+          </div>
         </section>
 
         <section class="panel" id="section-toolbar" hidden>
