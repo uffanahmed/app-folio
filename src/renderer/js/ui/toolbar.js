@@ -29,6 +29,9 @@ export const renderToolbar = () => {
   el.toolButtons.forEach((btn) => {
     btn.hidden = !isToolEnabled(btn.dataset.tool);
   });
+  document.querySelectorAll('.toolbar-group').forEach((group) => {
+    group.hidden = [...group.children].every((child) => child.hidden);
+  });
   el.thumbSize.hidden = state.viewMode !== 'thumbnails';
   el.thumbSize.value = String(state.thumbSize);
   document.documentElement.style.setProperty('--thumb', `${state.thumbSize}px`);

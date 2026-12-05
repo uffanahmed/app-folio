@@ -21,7 +21,8 @@
             <button id="btn-forward" class="icon-btn" data-icon="forward" title="Forward (⌘])" aria-label="Forward" disabled></button>
           </div>
           <h1 class="folder-title" id="folder-title"></h1>
-          <div class="toolbar-group">
+          <div class="toolbar-groups">
+          <div class="toolbar-group" data-group="views">
             <div class="segmented" id="view-modes" role="group" aria-label="View mode" title="Pinch to change views and thumbnail size">
               <button data-view="columns" class="icon-btn" data-icon="columns" title="Column view (⌘5)" aria-label="Column view"></button>
               <button data-view="list" class="icon-btn" data-icon="list" title="List view (⌘1)" aria-label="List view"></button>
@@ -36,14 +37,19 @@
               <option value="192">Huge (192 px)</option>
               <option value="256">Extra Large (256 px)</option>
             </select>
+          </div>
+          <div class="toolbar-group" data-group="actions">
             <button id="btn-new-folder" class="icon-btn" data-tool="newFolder" data-icon="newFolder" title="New folder (⌘⇧N)" aria-label="New folder"></button>
             <button id="btn-copy" class="icon-btn" data-tool="copy" data-icon="copy" title="Copy (⌘C)" aria-label="Copy"></button>
             <button id="btn-cut" class="icon-btn" data-tool="cut" data-icon="cut" title="Cut (⌘X)" aria-label="Cut"></button>
             <button id="btn-trash" class="icon-btn" data-tool="trash" data-icon="trash" title="Move to Trash (⌘⌫)" aria-label="Move to Trash"></button>
+          </div>
+          <div class="toolbar-group" data-group="display">
             <button id="btn-reveal" class="icon-btn" data-tool="reveal" data-icon="reveal" title="Reveal in Finder" aria-label="Reveal in Finder"></button>
             <button id="btn-hidden" class="icon-btn" data-tool="hidden" data-icon="eye" title="Toggle hidden files (⌘⇧.)" aria-label="Toggle hidden files"></button>
             <button id="btn-refresh" class="icon-btn" data-tool="refresh" data-icon="refresh" title="Refresh (⌘R)" aria-label="Refresh"></button>
             <button id="btn-info" class="icon-btn" data-tool="info" data-icon="info" title="Info panel (⌘I)" aria-label="Toggle info panel"></button>
+          </div>
           </div>
         </div>
         <div class="tabbar" id="tabbar" hidden>

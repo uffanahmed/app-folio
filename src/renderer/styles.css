@@ -207,6 +207,17 @@ button:disabled {
   flex: none;
 }
 
+.toolbar-groups {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolbar-group[hidden] {
+  display: none;
+}
+
 .body {
   display: flex;
   flex: 1;
