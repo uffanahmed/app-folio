@@ -1229,6 +1229,7 @@ input:focus-visible {
 }
 
 .sidebar {
+  flex: 0 0 auto;
   width: 224px;
   padding: 22px 12px 16px;
   background: linear-gradient(180deg, var(--sidebar-top), var(--panel));
@@ -1442,6 +1443,50 @@ input:focus-visible {
   width: 300px;
   background: color-mix(in srgb, var(--panel) 90%, transparent);
   border-left-color: var(--border);
+}
+
+.panel-resizer {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 10px;
+  width: 10px;
+  margin: 0 -5px;
+  cursor: col-resize;
+  touch-action: none;
+  -webkit-app-region: no-drag;
+}
+
+.panel-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 1px;
+  background: var(--border);
+  transition: background-color 140ms ease, width 140ms ease, left 140ms ease;
+}
+
+.panel-resizer:hover::after,
+.panel-resizer:focus-visible::after {
+  left: 3px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.panel-resizer:focus-visible {
+  outline: none;
+}
+
+.panel-resizer[hidden] {
+  display: none !important;
+}
+
+html.is-resizing-panels,
+html.is-resizing-panels * {
+  cursor: col-resize !important;
+  user-select: none !important;
 }
 
 .info-header {

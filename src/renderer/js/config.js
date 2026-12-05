@@ -7,6 +7,8 @@ export const STORAGE_KEYS = {
   viewMode: 'appfolio.viewMode',
   thumbSize: 'appfolio.thumbSize',
   infoOpen: 'appfolio.infoOpen',
+  sidebarWidth: 'appfolio.sidebarWidth',
+  infoPanelWidth: 'appfolio.infoPanelWidth',
 };
 
 export const IMAGE_EXTENSIONS = /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i;

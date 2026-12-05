@@ -4,6 +4,7 @@ import { state } from '../state.js';
 import { svg } from './icons.js';
 import { openTab } from './tabs.js';
 import { tabsEnabled } from '../settings.js';
+import { syncPanelResizers } from './panel-resize.js';
 
 const ICON_FOR_FAVORITE = {
   Home: 'home',
@@ -52,4 +53,7 @@ export const renderSidebar = async (onSelect) => {
   updateSidebarActive();
 };
 
-export const toggleSidebar = () => el.sidebar.classList.toggle('collapsed');
+export const toggleSidebar = () => {
+  el.sidebar.classList.toggle('collapsed');
+  syncPanelResizers();
+};

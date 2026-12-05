@@ -60,3 +60,10 @@ test('resolveIconPath prefers specific icons, then generic, then the default set
   assert.equal(pickIconSet([active, fallback], 'missing'), fallback);
   assert.equal(pickIconSet([], null), null);
 });
+
+test('clampPanelWidth enforces minimum and maximum panel widths', async () => {
+  const { clampPanelWidth } = await import('../src/renderer/js/utils/panel-width.js');
+  assert.equal(clampPanelWidth(120, 176, 360), 176);
+  assert.equal(clampPanelWidth(240, 176, 360), 240);
+  assert.equal(clampPanelWidth(500, 176, 360), 360);
+});

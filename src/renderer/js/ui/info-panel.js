@@ -6,6 +6,7 @@ import { formatDate, formatSize } from '../utils/format.js';
 import { on } from '../events/bus.js';
 import { createLargePreview, kindLabel } from '../views/large-preview.js';
 import { showError } from './status.js';
+import { syncPanelResizers } from './panel-resize.js';
 
 let renderToken = 0;
 let renderedKey = null;
@@ -121,6 +122,7 @@ const render = async () => {
 
 const apply = () => {
   el.infoPanel.hidden = !state.infoOpen;
+  syncPanelResizers();
   el.infoButton.classList.toggle('active', state.infoOpen);
   localStorage.setItem(STORAGE_KEYS.infoOpen, String(state.infoOpen));
   renderedKey = null;

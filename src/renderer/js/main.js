@@ -9,6 +9,7 @@ import { mountIcons } from './ui/icons.js';
 import { renderToolbar } from './ui/toolbar.js';
 import { initTabs, openTab, closeTab, cycleTab, setTabsEnabled } from './ui/tabs.js';
 import { initInfoPanel, toggleInfo } from './ui/info-panel.js';
+import { initPanelResizers } from './ui/panel-resize.js';
 import { initKeyboard } from './events/keyboard.js';
 import { initListEvents } from './events/list-events.js';
 import { initQuickLook } from './ui/quick-look.js';
@@ -92,6 +93,7 @@ const init = async () => {
   initListEvents();
   initTabs();
   initInfoPanel();
+  initPanelResizers();
   initGallery();
   initColumns({ navigate, selectOnly });
   bindToolbar();

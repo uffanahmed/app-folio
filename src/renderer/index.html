@@ -73,6 +73,15 @@
           <h3>Favorites</h3>
           <ul id="favorites"></ul>
         </aside>
+        <div
+          class="panel-resizer"
+          id="sidebar-resizer"
+          role="separator"
+          aria-label="Resize Favorites panel"
+          aria-orientation="vertical"
+          aria-controls="sidebar"
+          tabindex="0"
+        ></div>
 
         <main class="content" id="content">
           <div class="list-header" id="list-header">
@@ -90,6 +99,16 @@
           <div class="error" id="error" hidden></div>
         </main>
 
+        <div
+          class="panel-resizer"
+          id="info-resizer"
+          role="separator"
+          aria-label="Resize Info panel"
+          aria-orientation="vertical"
+          aria-controls="info-panel"
+          tabindex="0"
+          hidden
+        ></div>
         <aside class="info-panel" id="info-panel" hidden>
           <div class="info-header">
             <span>Info</span>
