@@ -3,6 +3,7 @@ const os = require('node:os');
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const fileService = require('./file-service');
 const { buildContextMenu } = require('./menu');
+const { buildTransferPrompt } = require('./transfer-prompt');
 const pkg = require('../../package.json');
 
 // Cut/copy state lives here because Electron's clipboard can't hold file references.
@@ -30,6 +31,18 @@ function registerFileIpc() {
     return result;
   });
 
+  ipcMain.handle('fs:transfer', async (_event, paths, destDir, mode) => {
+    if (!Array.isArray(paths) || !paths.every((item) => typeof item === 'string')) {
+      throw new TypeError('Transfer paths must be an array of file paths');
+    }
+    if (!['copy', 'move'].includes(mode)) throw new TypeError('Transfer mode must be copy or move');
+    const destination = await fileService.statEntry(destDir);
+    if (!destination.isDirectory) throw new Error(`"${destDir}" is not a folder`);
+    return mode === 'move'
+      ? fileService.moveEntries(paths, destDir)
+      : fileService.copyEntries(paths, destDir);
+  });
+
   ipcMain.handle('clipboard:set', (_event, mode, paths) => {
     fileClipboard = { mode, paths };
     return paths.length;
@@ -55,6 +68,30 @@ function registerFileIpc() {
     const win = BrowserWindow.fromWebContents(event.sender);
     const result = await dialog.showOpenDialog(win, { properties: ['openDirectory'] });
     return result.canceled ? null : result.filePaths[0];
+  });
+
+  ipcMain.handle('dialog:confirm-transfer', async (event, paths, destDir, destinationLabel) => {
+    if (!Array.isArray(paths) || paths.length === 0 || !paths.every((item) => typeof item === 'string')) {
+      throw new TypeError('Transfer confirmation requires file paths');
+    }
+    const destination = await fileService.statEntry(destDir);
+    if (!destination.isDirectory) throw new Error(`"${destDir}" is not a folder`);
+
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const prompt = buildTransferPrompt(paths, destDir, destinationLabel);
+    const options = {
+      type: 'question',
+      title: 'Copy or Move Items',
+      ...prompt,
+      buttons: ['Copy', 'Move', 'Cancel'],
+      defaultId: 0,
+      cancelId: 2,
+      noLink: true,
+    };
+    const { response } = win
+      ? await dialog.showMessageBox(win, options)
+      : await dialog.showMessageBox(options);
+    return response === 0 ? 'copy' : response === 1 ? 'move' : null;
   });
 }
 

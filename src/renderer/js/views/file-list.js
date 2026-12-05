@@ -59,6 +59,7 @@ export const createItem = (entry, mode = state.viewMode) => {
   const li = document.createElement('li');
   li.dataset.path = entry.path;
   li.title = entry.name;
+  li.draggable = true;
   (LAYOUTS[mode] ?? LAYOUTS.tile)(li, entry);
   return li;
 };

@@ -57,6 +57,11 @@ export const switchTab = (id) => {
   return activate(target);
 };
 
+export const getTabPath = (id) => {
+  const tab = tabs.find((item) => item.id === id);
+  return id === activeId ? state.path : tab?.path ?? null;
+};
+
 // Opens next to the current tab, like Chrome.
 export const openTab = (dirPath) => {
   ensureActiveTab();
