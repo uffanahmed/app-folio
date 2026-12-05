@@ -67,3 +67,35 @@ test('clampPanelWidth enforces minimum and maximum panel widths', async () => {
   assert.equal(clampPanelWidth(240, 176, 360), 240);
   assert.equal(clampPanelWidth(500, 176, 360), 360);
 });
+
+test('zoom steps follow the requested view and thumbnail-size progression', async () => {
+  const { createZoomSteps, nextZoomStep } = await import('../src/renderer/js/utils/zoom-steps.js');
+  const steps = createZoomSteps(
+    ['columns', 'list', 'thumbnails', 'gallery'],
+    [64, 96, 128, 192, 256],
+  );
+  assert.deepEqual(steps, [
+    { mode: 'columns' },
+    { mode: 'list' },
+    { mode: 'thumbnails', size: 64 },
+    { mode: 'thumbnails', size: 96 },
+    { mode: 'thumbnails', size: 128 },
+    { mode: 'thumbnails', size: 192 },
+    { mode: 'thumbnails', size: 256 },
+    { mode: 'gallery' },
+  ]);
+  assert.deepEqual(nextZoomStep(steps, 'columns', 128, 1), { mode: 'list' });
+  assert.deepEqual(nextZoomStep(steps, 'list', 128, 1), { mode: 'thumbnails', size: 64 });
+  assert.deepEqual(nextZoomStep(steps, 'thumbnails', 64, -1), { mode: 'list' });
+  assert.deepEqual(nextZoomStep(steps, 'thumbnails', 256, 1), { mode: 'gallery' });
+  assert.equal(nextZoomStep(steps, 'columns', 64, -1), null);
+  assert.equal(nextZoomStep(steps, 'gallery', 256, 1), null);
+});
+
+test('zoom progression skips disabled views and maps Icon view to adjacent modes', async () => {
+  const { createZoomSteps, nextZoomStep } = await import('../src/renderer/js/utils/zoom-steps.js');
+  const steps = createZoomSteps(['list', 'thumbnails', 'gallery'], [64, 96]);
+  assert.deepEqual(nextZoomStep(steps, 'columns', 128, 1), { mode: 'list' });
+  assert.deepEqual(nextZoomStep(steps, 'icons', 128, 1), { mode: 'thumbnails', size: 64 });
+  assert.deepEqual(nextZoomStep(steps, 'icons', 128, -1), { mode: 'list' });
+});

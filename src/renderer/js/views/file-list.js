@@ -6,6 +6,7 @@ import { updateStatusBar } from '../ui/status.js';
 import { svg } from '../ui/icons.js';
 import { emit } from '../events/bus.js';
 import { createGlyph, createPreview } from './previews.js';
+import { VIEW_MODES } from '../config.js';
 
 const createName = (entry) => {
   const name = document.createElement('span');
@@ -83,7 +84,8 @@ export const renderList = () => {
   const sorted = sortEntries(state.entries, sortOptions());
   ensureGallerySelection(sorted);
 
-  el.browser.className = `browser mode-${state.viewMode}`;
+  el.browser.classList.remove(...VIEW_MODES.map((mode) => `mode-${mode}`));
+  el.browser.classList.add(`mode-${state.viewMode}`);
   el.list.className = `file-list view-${state.viewMode}`;
   el.list.replaceChildren(...sorted.map((entry) => createItem(entry)));
   // An empty column is self-explanatory, and the overlay would cover the parent columns.

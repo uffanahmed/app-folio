@@ -23,6 +23,19 @@ export const setThumbSize = (size) => {
   refresh();
 };
 
+export const setZoomStep = ({ mode, size }) => {
+  if (!VIEW_MODES.includes(mode) || !isViewEnabled(mode)) return;
+  if (mode === 'thumbnails' && !THUMB_SIZES.includes(size)) return;
+
+  state.viewMode = mode;
+  if (mode === 'thumbnails') {
+    state.thumbSize = size;
+    localStorage.setItem(STORAGE_KEYS.thumbSize, String(size));
+  }
+  localStorage.setItem(STORAGE_KEYS.viewMode, mode);
+  refresh();
+};
+
 export const sortBy = (key) => {
   if (state.sortKey === key) {
     state.sortDesc = !state.sortDesc;
