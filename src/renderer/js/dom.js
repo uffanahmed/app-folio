@@ -6,6 +6,7 @@ export const el = {
   refresh: document.getElementById('btn-refresh'),
   hidden: document.getElementById('btn-hidden'),
   sidebarButton: document.getElementById('btn-sidebar'),
+  addFavoriteGroupButton: document.getElementById('btn-add-favorite-group'),
   homeButton: document.getElementById('btn-home'),
   newFolderButton: document.getElementById('btn-new-folder'),
   editPathButton: document.getElementById('btn-edit-path'),

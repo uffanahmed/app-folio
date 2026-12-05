@@ -70,7 +70,19 @@
 
       <div class="body">
         <aside class="sidebar" id="sidebar">
-          <h3>Favorites</h3>
+          <div class="sidebar-heading">
+            <h3>Favorites</h3>
+            <button
+              id="btn-add-favorite-group"
+              class="sidebar-add-group"
+              type="button"
+              title="Create a group at the Favorites root"
+              aria-label="Add a root-level Favorites group"
+            >
+              <span data-icon="plus"></span>
+              <span>Add group</span>
+            </button>
+          </div>
           <ul id="favorites"></ul>
         </aside>
         <div

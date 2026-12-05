@@ -113,6 +113,9 @@ const createGroupItem = (group, onSelect) => {
 };
 
 export const initSidebar = () => {
+  el.addFavoriteGroupButton.addEventListener('click', () =>
+    handleSidebarContextAction({ action: 'createRootGroup', itemType: 'root' }),
+  );
   el.sidebar.addEventListener('contextmenu', (event) => {
     event.preventDefault();
     const item = event.target.closest('li[data-favorite-type]');
