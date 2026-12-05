@@ -34,6 +34,7 @@ const handleDragStart = (event) => {
 
 const clearDropTargets = () => {
   document.querySelectorAll('.drop-target').forEach((node) => node.classList.remove('drop-target'));
+  el.favorites.classList.remove('drop-root');
 };
 
 const favoriteDropTarget = (target) => target.closest('li[data-group-id], li[data-path]');
@@ -43,7 +44,8 @@ const dragOver = (event, target) => {
   event.preventDefault();
   event.dataTransfer.dropEffect = 'copy';
   clearDropTargets();
-  target?.classList.add('drop-target');
+  if (target) target.classList.add('drop-target');
+  else if (event.currentTarget === el.sidebar) el.favorites.classList.add('drop-root');
 };
 
 const reportTransfer = (mode, result, destinationLabel) => {
@@ -58,9 +60,9 @@ const reportTransfer = (mode, result, destinationLabel) => {
 };
 
 const addToFavoriteGroup = async (paths, group) => {
-  const label = group.querySelector('.side-label')?.textContent || 'Favorites';
+  const label = group?.querySelector('.side-label')?.textContent || 'Favorites';
   try {
-    const result = await api.addFavoriteItems(group.dataset.groupId, paths);
+    const result = await api.addFavoriteItems(group?.dataset.groupId ?? null, paths);
     if (result.added) {
       setStatus(`Added ${result.added} item${result.added === 1 ? '' : 's'} to ${label}`);
     } else {
@@ -93,12 +95,16 @@ const transferTo = async (paths, destination, destinationLabel, tabId = null) =>
 };
 
 const onFavoriteDrop = (event) => {
+  if (!hasFolioPaths(event.dataTransfer)) return;
   const target = favoriteDropTarget(event.target);
-  if (!target) return;
   event.preventDefault();
   const paths = getDraggedPaths(event.dataTransfer);
   clearDropTargets();
   if (!paths.length) return;
+  if (!target) {
+    void addToFavoriteGroup(paths, null);
+    return;
+  }
   if (target.dataset.groupId) {
     void addToFavoriteGroup(paths, target);
     return;
@@ -129,19 +135,15 @@ export const initFileDragDrop = () => {
   el.list.addEventListener('dragstart', handleDragStart);
   el.list.addEventListener('dragend', clearDropTargets);
 
-  el.favorites.addEventListener('dragenter', (event) => {
-    const target = favoriteDropTarget(event.target);
-    if (target) dragOver(event, target);
-  });
-  el.favorites.addEventListener('dragover', (event) => {
-    const target = favoriteDropTarget(event.target);
-    if (target) dragOver(event, target);
-  });
-  el.favorites.addEventListener('dragleave', (event) => {
+  const hover = (event) => dragOver(event, favoriteDropTarget(event.target));
+  el.sidebar.addEventListener('dragenter', hover);
+  el.sidebar.addEventListener('dragover', hover);
+  el.sidebar.addEventListener('dragleave', (event) => {
     const target = favoriteDropTarget(event.target);
     if (target && !target.contains(event.relatedTarget)) target.classList.remove('drop-target');
+    if (!el.sidebar.contains(event.relatedTarget)) el.favorites.classList.remove('drop-root');
   });
-  el.favorites.addEventListener('drop', onFavoriteDrop);
+  el.sidebar.addEventListener('drop', onFavoriteDrop);
 
   el.tabs.addEventListener('dragenter', (event) => {
     const tab = event.target.closest('.tab[data-id]');

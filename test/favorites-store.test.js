@@ -63,3 +63,22 @@ test('favorites store rejects missing groups and blank names', () => {
   assert.throws(() => store.createGroup('missing', 'Nested'), /parent group/);
   assert.throws(() => store.addItems('missing', []), /destination group/);
 });
+
+test('favorites store reorders nodes, re-parents them and rejects cycles', () => {
+  const a = store.createGroup(null, 'A');
+  const b = store.createGroup(null, 'B');
+  const child = store.createGroup(a.id, 'Child');
+  store.addItems(null, [{ path: '/x', name: 'x', isDirectory: true }]);
+  const pinned = store.getGroups()[2];
+
+  store.moveNode(b.id, null, a.id);
+  assert.deepEqual(store.getGroups().map((n) => n.name), ['B', 'A', 'x']);
+  store.moveNode(pinned.id, a.id, child.id);
+  assert.deepEqual(store.getGroups()[1].children.map((n) => n.name), ['x', 'Child']);
+  store.moveNode(a.id, null, null);
+  assert.equal(store.getGroups().at(-1).name, 'A');
+
+  assert.throws(() => store.moveNode(a.id, child.id), /into itself/);
+  assert.throws(() => store.moveNode(a.id, 'missing'), /destination/);
+  assert.throws(() => store.moveNode('missing', null), /no longer exists/);
+});

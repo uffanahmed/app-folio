@@ -1801,3 +1801,38 @@ html[data-density="compact"] .favorite-group-row {
   background: var(--accent);
   color: #fff;
 }
+
+.sidebar li.reorder-before,
+.sidebar li.reorder-after {
+  position: relative;
+}
+
+.sidebar li.reorder-before::before,
+.sidebar li.reorder-after::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.sidebar li.reorder-before::before {
+  top: 0;
+}
+
+.sidebar li.reorder-after::after {
+  bottom: 0;
+}
+
+.sidebar li.favorite-group.reorder-before,
+.sidebar li.favorite-group.reorder-after {
+  overflow: visible;
+}
+
+#favorites.drop-root {
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}

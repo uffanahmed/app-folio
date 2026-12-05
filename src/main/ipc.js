@@ -107,7 +107,7 @@ function registerFavoriteIpc({ favoritesStore, windows }) {
     return group;
   });
   ipcMain.handle('favorites:add-items', async (_event, groupId, paths) => {
-    if (typeof groupId !== 'string') throw new TypeError('Destination group id must be a string');
+    if (groupId !== null && typeof groupId !== 'string') throw new TypeError('Destination group id must be a string or null');
     if (!Array.isArray(paths) || !paths.every((item) => typeof item === 'string' && item)) {
       throw new TypeError('Favorite paths must be an array of file paths');
     }
@@ -127,6 +127,14 @@ function registerFavoriteIpc({ favoritesStore, windows }) {
     const group = favoritesStore.renameGroup(id, name);
     notifyChanged();
     return group;
+  });
+  ipcMain.handle('favorites:move-node', (_event, id, parentId, beforeId) => {
+    const validId = (value) => value === null || typeof value === 'string';
+    if (typeof id !== 'string' || !validId(parentId) || !validId(beforeId)) {
+      throw new TypeError('Move requires a favorite id, a parent id or null, and a position id or null');
+    }
+    favoritesStore.moveNode(id, parentId, beforeId);
+    notifyChanged();
   });
   ipcMain.handle('favorites:delete-node', (_event, id) => {
     if (typeof id !== 'string') throw new TypeError('Favorite id must be a string');

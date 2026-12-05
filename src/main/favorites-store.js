@@ -145,6 +145,26 @@ function createFavoritesStore(filePath) {
     return clone(group);
   };
 
+  // Moves a node under parentId (null = root), before beforeId or at the end when beforeId is null.
+  const moveNode = (id, parentId, beforeId = null) => {
+    const node = findNode(groups, id);
+    if (!node) throw new Error('The favorite no longer exists');
+    if (node.type === 'group' && (parentId === id || findNode(node.children, parentId))) {
+      throw new Error('A group cannot be moved into itself');
+    }
+    const target = findGroup(groups, parentId);
+    if (!target) throw new Error('The destination group no longer exists');
+    if (beforeId !== null && beforeId !== id && !target.some((item) => item.id === beforeId)) {
+      throw new Error('The drop position no longer exists');
+    }
+    if (beforeId === id) return;
+
+    removeNode(groups, id);
+    const index = beforeId === null ? target.length : target.findIndex((item) => item.id === beforeId);
+    target.splice(index, 0, node);
+    save();
+  };
+
   const deleteNode = (id) => {
     if (!removeNode(groups, id)) throw new Error('The favorite no longer exists');
     save();
@@ -156,6 +176,7 @@ function createFavoritesStore(filePath) {
     createGroup,
     addItems,
     renameGroup,
+    moveNode,
     deleteNode,
   };
 }

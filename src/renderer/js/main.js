@@ -14,6 +14,7 @@ import { initPanelResizers } from './ui/panel-resize.js';
 import { initKeyboard } from './events/keyboard.js';
 import { initListEvents } from './events/list-events.js';
 import { initFileDragDrop } from './events/file-drag-drop.js';
+import { initFavoriteReorder } from './events/favorite-reorder.js';
 import { initZoom } from './events/zoom.js';
 import { initQuickLook } from './ui/quick-look.js';
 import { initGallery } from './views/gallery.js';
@@ -105,6 +106,7 @@ const init = async () => {
   initQuickLook();
   initListEvents();
   initFileDragDrop();
+  initFavoriteReorder();
   initZoom();
   initTabs();
   initInfoPanel();

@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('folio', {
   createFavoriteGroup: (parentId, name) => ipcRenderer.invoke('favorites:create-group', parentId, name),
   addFavoriteItems: (groupId, paths) => ipcRenderer.invoke('favorites:add-items', groupId, paths),
   renameFavoriteGroup: (id, name) => ipcRenderer.invoke('favorites:rename-group', id, name),
+  moveFavoriteNode: (id, parentId, beforeId) => ipcRenderer.invoke('favorites:move-node', id, parentId, beforeId),
   deleteFavoriteNode: (id) => ipcRenderer.invoke('favorites:delete-node', id),
   onFavoritesChanged: (callback) => subscribe('favorites:changed', callback),
   list: (dirPath, options) => ipcRenderer.invoke('fs:list', dirPath, options),

@@ -35,7 +35,8 @@ const createFavoriteItem = (fav, onSelect, { custom = false, parentGroupId = nul
   li.dataset.path = fav.path;
   if (custom) {
     li.dataset.favoriteId = fav.id;
-    li.dataset.parentGroupId = parentGroupId;
+    li.dataset.parentGroupId = parentGroupId ?? '';
+    li.draggable = true;
   }
 
   const icon = document.createElement('span');
@@ -65,11 +66,17 @@ const createFavoriteItem = (fav, onSelect, { custom = false, parentGroupId = nul
   return li;
 };
 
-const createGroupItem = (group, onSelect) => {
+const createNode = (node, onSelect, parentGroupId) =>
+  node.type === 'group'
+    ? createGroupItem(node, onSelect)
+    : createFavoriteItem(node, onSelect, { custom: true, parentGroupId });
+
+function createGroupItem(group, onSelect) {
   const li = document.createElement('li');
   li.className = 'favorite-group';
   li.dataset.favoriteType = 'group';
   li.dataset.groupId = group.id;
+  li.draggable = true;
 
   const row = document.createElement('button');
   row.className = 'favorite-group-row';
@@ -92,13 +99,7 @@ const createGroupItem = (group, onSelect) => {
   const children = document.createElement('ul');
   children.className = 'favorite-group-children';
   children.hidden = collapsedGroups.has(group.id);
-  children.append(
-    ...group.children.map((child) =>
-      child.type === 'group'
-        ? createGroupItem(child, onSelect)
-        : createFavoriteItem(child, onSelect, { custom: true, parentGroupId: group.id }),
-    ),
-  );
+  children.append(...group.children.map((child) => createNode(child, onSelect, group.id)));
 
   const toggleGroup = () => {
     if (children.hidden) collapsedGroups.delete(group.id);
@@ -111,7 +112,7 @@ const createGroupItem = (group, onSelect) => {
   row.append(toggle, icon, label);
   li.append(row, children);
   return li;
-};
+}
 
 export const initSidebar = () => {
   el.addFavoriteGroupButton.addEventListener('click', () =>
@@ -154,7 +155,7 @@ export const renderSidebar = async (onSelect) => {
   if (token !== renderToken) return;
   el.favorites.replaceChildren(
     ...favorites.map((fav) => createFavoriteItem(fav, onSelect)),
-    ...groups.map((group) => createGroupItem(group, onSelect)),
+    ...groups.map((node) => createNode(node, onSelect, null)),
   );
   updateSidebarActive();
 };
