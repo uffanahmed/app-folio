@@ -5,6 +5,7 @@ import { state } from './state.js';
 import { navigate, goBack, goForward, goUp, refresh, toggleHidden } from './navigation.js';
 import { handleSidebarContextAction, initSidebar, renderSidebar, toggleSidebar } from './ui/sidebar.js';
 import { setViewMode, setThumbSize, sortBy } from './ui/view-options.js';
+import { applyFolderSort } from './utils/folder-sort.js';
 import { applyDefaultView } from './utils/default-view.js';
 import { initAddressBar, startEditing } from './ui/address-bar.js';
 import { mountIcons } from './ui/icons.js';
@@ -90,6 +91,11 @@ const applySettings = ({ previous } = {}) => {
       || JSON.stringify(previous.defaultView) !== JSON.stringify(state.settings.defaultView)
     );
   if (defaultViewChanged) applyDefaultView();
+  const sortChanged = previous && (
+    previous.folderSortBehavior !== state.settings.folderSortBehavior
+    || JSON.stringify(previous.defaultSort) !== JSON.stringify(state.settings.defaultSort)
+  );
+  if (sortChanged) applyFolderSort(state.path);
   setTabsEnabled(tabsEnabled());
   renderToolbar();
   renderList();

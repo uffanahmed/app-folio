@@ -7,6 +7,8 @@ const DENSITIES = ['comfortable', 'default', 'compact'];
 const VIEW_MODES = ['list', 'icons', 'thumbnails', 'gallery', 'columns'];
 const THUMB_SIZES = [64, 96, 128, 192, 256];
 const FOLDER_VIEW_BEHAVIORS = ['default', 'last'];
+const SORT_KEYS = ['name', 'createdMs', 'modifiedMs', 'size'];
+const GROUP_KEYS = ['none', 'type', 'size', 'created', 'modified'];
 
 const DEFAULT_SETTINGS = Object.freeze({
   theme: 'system',
@@ -14,6 +16,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   colorScheme: 'macos-default',
   folderViewBehavior: 'last',
   defaultView: { mode: 'list', thumbSize: 128 },
+  folderSortBehavior: 'last',
+  defaultSort: { key: 'name', desc: false, groupKey: 'none', groupDesc: false },
   // Icon set id; null means "use the set marked isDefault".
   iconSet: null,
   views: { list: true, icons: true, thumbnails: true, gallery: true, columns: true },
@@ -59,6 +63,15 @@ function sanitizeSettings(raw = {}) {
         ? raw.defaultView.thumbSize
         : DEFAULT_SETTINGS.defaultView.thumbSize,
     },
+    folderSortBehavior: FOLDER_VIEW_BEHAVIORS.includes(raw.folderSortBehavior)
+      ? raw.folderSortBehavior
+      : DEFAULT_SETTINGS.folderSortBehavior,
+    defaultSort: {
+      key: SORT_KEYS.includes(raw.defaultSort?.key) ? raw.defaultSort.key : DEFAULT_SETTINGS.defaultSort.key,
+      desc: raw.defaultSort?.desc === true,
+      groupKey: GROUP_KEYS.includes(raw.defaultSort?.groupKey) ? raw.defaultSort.groupKey : DEFAULT_SETTINGS.defaultSort.groupKey,
+      groupDesc: raw.defaultSort?.groupDesc === true,
+    },
     iconSet: typeof raw.iconSet === 'string' && raw.iconSet ? raw.iconSet : null,
     views,
     toolbar: pickBooleans(raw.toolbar, DEFAULT_SETTINGS.toolbar),
@@ -74,6 +87,7 @@ function mergeSettings(current, patch = {}) {
     views: { ...current.views, ...patch.views },
     toolbar: { ...current.toolbar, ...patch.toolbar },
     defaultView: { ...current.defaultView, ...patch.defaultView },
+    defaultSort: { ...current.defaultSort, ...patch.defaultSort },
   });
 }
 

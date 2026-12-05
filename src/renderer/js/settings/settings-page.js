@@ -287,6 +287,36 @@ const renderViews = () => {
   $('default-thumb-size-row').classList.toggle('disabled', controlsDisabled || settings.defaultView.mode !== 'thumbnails');
 };
 
+const SORT_OPTIONS = [['name', 'Name'], ['createdMs', 'Date Created'], ['modifiedMs', 'Date Modified'], ['size', 'Size']];
+const GROUP_OPTIONS = [['none', 'None'], ['type', 'Type'], ['size', 'Size'], ['created', 'Date Created'], ['modified', 'Date Modified']];
+const ORDER_OPTIONS = [['asc', 'Ascending'], ['desc', 'Descending']];
+
+const fillSelect = (id, options, value, disabled) => {
+  const select = $(id);
+  select.replaceChildren(...options.map(([key, label]) => {
+    const option = document.createElement('option');
+    option.value = key;
+    option.textContent = label;
+    return option;
+  }));
+  select.value = value;
+  select.disabled = disabled;
+};
+
+const renderSorting = () => {
+  const sort = settings.defaultSort;
+  document.querySelectorAll('.sort-behavior-option').forEach((button) => {
+    const active = button.dataset.sortBehavior === settings.folderSortBehavior;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-checked', String(active));
+  });
+  const disabled = settings.folderSortBehavior !== 'default';
+  fillSelect('default-sort-key', SORT_OPTIONS, sort.key, disabled);
+  fillSelect('default-sort-order', ORDER_OPTIONS, sort.desc ? 'desc' : 'asc', disabled);
+  fillSelect('default-group-key', GROUP_OPTIONS, sort.groupKey, disabled);
+  fillSelect('default-group-order', ORDER_OPTIONS, sort.groupDesc ? 'desc' : 'asc', disabled || sort.groupKey === 'none');
+};
+
 const renderToolbar = () => {
   $('toolbar-checks').replaceChildren(
     ...TOOLBAR_OPTIONS.map(([key, title, description]) =>
@@ -306,6 +336,7 @@ const render = () => {
   renderAppearance();
   renderIconSets();
   renderViews();
+  renderSorting();
   renderToolbar();
   $('tabs-toggle').checked = settings.tabs;
 };
@@ -329,6 +360,13 @@ const bind = () => {
   $('default-thumb-size').addEventListener('change', (event) =>
     update({ defaultView: { thumbSize: Number(event.target.value) } }),
   );
+  document.querySelectorAll('.sort-behavior-option').forEach((button) =>
+    button.addEventListener('click', () => update({ folderSortBehavior: button.dataset.sortBehavior })),
+  );
+  $('default-sort-key').addEventListener('change', (e) => update({ defaultSort: { key: e.target.value } }));
+  $('default-sort-order').addEventListener('change', (e) => update({ defaultSort: { desc: e.target.value === 'desc' } }));
+  $('default-group-key').addEventListener('change', (e) => update({ defaultSort: { groupKey: e.target.value } }));
+  $('default-group-order').addEventListener('change', (e) => update({ defaultSort: { groupDesc: e.target.value === 'desc' } }));
   $('tabs-toggle').addEventListener('change', (e) => update({ tabs: e.target.checked }));
   $('btn-open-icon-folder').addEventListener('click', () => api.openIconSetsFolder());
   $('btn-reload-icons').addEventListener('click', async () => {

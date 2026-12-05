@@ -3,6 +3,7 @@ import { VIEW_MODES, THUMB_SIZES, STORAGE_KEYS } from '../config.js';
 import { renderList } from '../views/file-list.js';
 import { renderToolbar } from './toolbar.js';
 import { isViewEnabled } from '../settings.js';
+import { rememberFolderSort } from '../utils/folder-sort.js';
 
 const refresh = () => {
   renderToolbar();
@@ -49,5 +50,6 @@ export const sortBy = (key) => {
 // Applies any subset of sort/group settings, then re-renders the toolbar and list.
 export const setSortAndGroup = (changes) => {
   Object.assign(state, changes);
+  rememberFolderSort();
   refresh();
 };

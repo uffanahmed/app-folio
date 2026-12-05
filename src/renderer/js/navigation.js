@@ -4,6 +4,7 @@ import { parentOf, isInside } from './utils/format.js';
 import { renderList } from './views/file-list.js';
 import { renderToolbar } from './ui/toolbar.js';
 import { showError } from './ui/status.js';
+import { applyFolderSort } from './utils/folder-sort.js';
 import { applyDefaultView } from './utils/default-view.js';
 
 export const load = async (dirPath) => {
@@ -13,6 +14,7 @@ export const load = async (dirPath) => {
     state.path = result.path;
     // Opening a folder inside the column tree must stay in column view.
     const insideColumns = state.viewMode === 'columns' && state.columnRoot && isInside(result.path, state.columnRoot);
+    if (changedFolder && !insideColumns) applyFolderSort(result.path);
     if (changedFolder && !insideColumns && state.settings?.folderViewBehavior === 'default') applyDefaultView();
     state.entries = result.entries;
     state.byPath = new Map(result.entries.map((e) => [e.path, e]));

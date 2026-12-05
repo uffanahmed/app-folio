@@ -98,6 +98,26 @@
               </label>
             </div>
           </div>
+          <div class="setting-block">
+            <h2>Sorting and grouping</h2>
+            <p class="hint">Use the default sort and group each time, or remember them separately for each folder.</p>
+            <div class="view-behavior" role="radiogroup" aria-label="Folder sort behavior">
+              <button type="button" class="sort-behavior-option" data-sort-behavior="default" role="radio">
+                <span class="toggle-title">Default sort and group</span>
+                <span class="toggle-desc">Use the selected defaults whenever a folder opens.</span>
+              </button>
+              <button type="button" class="sort-behavior-option" data-sort-behavior="last" role="radio">
+                <span class="toggle-title">Last used in each folder</span>
+                <span class="toggle-desc">Remember the sort and group you chose per folder.</span>
+              </button>
+            </div>
+            <div class="default-view-controls">
+              <label class="select-row"><span><span class="toggle-title">Default sort by</span></span><select id="default-sort-key"></select></label>
+              <label class="select-row"><span><span class="toggle-title">Sort order</span></span><select id="default-sort-order"></select></label>
+              <label class="select-row"><span><span class="toggle-title">Default group by</span></span><select id="default-group-key"></select></label>
+              <label class="select-row"><span><span class="toggle-title">Group order</span></span><select id="default-group-order"></select></label>
+            </div>
+          </div>
         </section>
 
         <section class="panel" id="section-toolbar" hidden>
