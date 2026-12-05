@@ -41,7 +41,7 @@ const createFavoriteItem = (fav, onSelect, { custom = false, parentGroupId = nul
 
   const icon = document.createElement('span');
   icon.className = 'side-icon';
-  icon.innerHTML = svg(custom ? (fav.isDirectory ? 'folder' : 'document') : (ICON_FOR_FAVORITE[fav.name] ?? 'folder'));
+  icon.innerHTML = svg(fav.builtin ? (ICON_FOR_FAVORITE[fav.name] ?? 'folder') : (fav.isDirectory ? 'folder' : 'document'));
 
   const label = document.createElement('span');
   label.className = 'side-label';
@@ -151,10 +151,9 @@ export const initSidebar = () => {
 export const renderSidebar = async (onSelect) => {
   selectFavorite = onSelect;
   const token = ++renderToken;
-  const [favorites, groups] = await Promise.all([api.favorites(), api.favoriteGroups()]);
+  const groups = await api.favoriteGroups();
   if (token !== renderToken) return;
   el.favorites.replaceChildren(
-    ...favorites.map((fav) => createFavoriteItem(fav, onSelect)),
     ...groups.map((node) => createNode(node, onSelect, null)),
   );
   updateSidebarActive();

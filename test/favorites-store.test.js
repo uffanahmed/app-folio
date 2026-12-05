@@ -82,3 +82,16 @@ test('favorites store reorders nodes, re-parents them and rejects cycles', () =>
   assert.throws(() => store.moveNode(a.id, 'missing'), /destination/);
   assert.throws(() => store.moveNode('missing', null), /no longer exists/);
 });
+
+test('favorites store seeds defaults once as movable favorites', () => {
+  store.createGroup(null, 'Work');
+  store.seedDefaults([{ name: 'Home', path: '/Users/me' }, { name: 'Home', path: '/Users/me' }]);
+  store.seedDefaults([{ name: 'Other', path: '/other' }]);
+
+  const nodes = createFavoritesStore(filePath);
+  nodes.load();
+  assert.deepEqual(nodes.getGroups().map((n) => n.name), ['Home', 'Work']);
+  assert.equal(nodes.getGroups()[0].builtin, true);
+  nodes.moveNode(nodes.getGroups()[0].id, nodes.getGroups()[1].id);
+  assert.equal(nodes.getGroups()[0].children[0].name, 'Home');
+});

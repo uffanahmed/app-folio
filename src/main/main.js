@@ -1,9 +1,11 @@
+const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { app, BrowserWindow, Menu, protocol, net, nativeTheme } = require('electron');
 const { mediaPrivileges, registerMediaProtocol } = require('./media-protocol');
 const { createSettingsStore } = require('./settings-store');
 const { createFavoritesStore } = require('./favorites-store');
+const { getFavorites } = require('./file-service');
 const { loadIconSets, ensureUserIconDir } = require('./icon-sets');
 const { buildAppMenu } = require('./menu');
 const { registerIpc } = require('./ipc');
@@ -57,6 +59,7 @@ app.whenReady().then(() => {
   nativeTheme.themeSource = settingsStore.load().theme;
   const favoritesStore = createFavoritesStore(path.join(app.getPath('userData'), 'favorites.json'));
   favoritesStore.load();
+  favoritesStore.seedDefaults(getFavorites().filter((item) => fs.existsSync(item.path)));
 
   const refreshMenu = () => Menu.setApplicationMenu(buildAppMenu({ settings: settingsStore.get(), windows }));
   settingsStore.onChange((settings) => {

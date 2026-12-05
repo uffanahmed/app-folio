@@ -28,6 +28,7 @@ const normalizeNode = (node) => {
       name,
       path: node.path,
       isDirectory: Boolean(node.isDirectory),
+      ...(node.builtin ? { builtin: true } : {}),
     };
   }
 
@@ -73,23 +74,45 @@ const validateName = (value) => {
 
 function createFavoritesStore(filePath) {
   let groups = [];
+  let seeded = false;
 
   const save = () => {
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     const tempPath = `${filePath}.tmp`;
-    fs.writeFileSync(tempPath, JSON.stringify({ groups }, null, 2));
+    fs.writeFileSync(tempPath, JSON.stringify({ seeded, groups }, null, 2));
     fs.renameSync(tempPath, filePath);
   };
 
   const load = () => {
     try {
       const raw = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+      seeded = raw.seeded === true;
       groups = Array.isArray(raw.groups) ? raw.groups.map(normalizeNode).filter(Boolean) : [];
     } catch (error) {
       if (error.code !== 'ENOENT') console.error(`Could not read favorites from ${filePath}:`, error.message);
       groups = [];
+      seeded = false;
     }
     return clone(groups);
+  };
+
+  // One-time import of the default locations so they behave like any other favorite.
+  const seedDefaults = (items) => {
+    if (seeded) return;
+    const known = new Set();
+    const defaults = items
+      .filter((item) => !known.has(item.path) && known.add(item.path))
+      .map((item) => ({
+        id: randomUUID(),
+        type: 'favorite',
+        name: item.name,
+        path: item.path,
+        isDirectory: true,
+        builtin: true,
+      }));
+    groups = [...defaults, ...groups];
+    seeded = true;
+    save();
   };
 
   const createGroup = (parentId, value) => {
@@ -172,6 +195,7 @@ function createFavoritesStore(filePath) {
 
   return {
     load,
+    seedDefaults,
     getGroups: () => clone(groups),
     createGroup,
     addItems,
