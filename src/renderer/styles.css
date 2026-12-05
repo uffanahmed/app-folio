@@ -49,7 +49,7 @@ button:disabled {
   align-items: center;
   gap: 10px;
   min-height: 42px;
-  padding-left: 68px;
+  padding-left: 88px;
 }
 
 .toolbar button {
@@ -1727,7 +1727,7 @@ html[data-density="compact"] .favorite-group-row {
 
   .toolbar-row {
     gap: 7px;
-    padding-left: 58px;
+    padding-left: 78px;
   }
 
   .toolbar-group {
