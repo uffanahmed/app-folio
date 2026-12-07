@@ -33,6 +33,17 @@ test('sortEntries keeps folders first and sorts names naturally', async () => {
   assert.deepEqual(names, ['docs', 'file2.txt', 'file10.txt']);
 });
 
+test('sortEntries tolerates missing values and empty string keys', async () => {
+  const { sortEntries } = (await loadRenderer()).sort;
+  const entries = [
+    { name: 'b', isDirectory: false, extension: 'txt', accessedMs: 20 },
+    { name: 'a', isDirectory: false, extension: '' },
+    { name: 'c', isDirectory: false, extension: 'md', accessedMs: 10 },
+  ];
+  assert.deepEqual(sortEntries(entries, { key: 'accessedMs', desc: false }).map((e) => e.name), ['a', 'c', 'b']);
+  assert.deepEqual(sortEntries(entries, { key: 'extension', desc: false }).map((e) => e.name), ['a', 'c', 'b']);
+});
+
 test('ancestorDirs lists the column chain from the root down to the parent', async () => {
   const { ancestorDirs, isInside } = (await loadRenderer()).format;
   assert.deepEqual(ancestorDirs('/Users/me/docs/a', '/Users/me'), ['/Users/me', '/Users/me/docs']);

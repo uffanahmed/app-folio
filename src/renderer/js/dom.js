@@ -49,5 +49,4 @@ export const el = {
   empty: document.getElementById('empty'),
   error: document.getElementById('error'),
   status: document.getElementById('status'),
-  sortButtons: document.querySelectorAll('[data-sort]'),
 };

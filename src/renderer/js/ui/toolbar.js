@@ -5,6 +5,7 @@ import { isViewEnabled, isToolEnabled } from '../settings.js';
 import { updateSidebarActive } from './sidebar.js';
 import { renderBreadcrumb } from './breadcrumb.js';
 import { renderTabs } from './tabs.js';
+import { updateListHeader } from './list-header.js';
 
 // Copy, cut and trash need a selection; reveal falls back to the current folder.
 export const updateSelectionTools = () => {
@@ -35,12 +36,7 @@ export const renderToolbar = () => {
   el.thumbSize.hidden = state.viewMode !== 'thumbnails';
   el.thumbSize.value = String(state.thumbSize);
   document.documentElement.style.setProperty('--thumb', `${state.thumbSize}px`);
-  el.listHeader.hidden = state.viewMode !== 'list';
-  el.sortButtons.forEach((btn) => {
-    const isActive = btn.dataset.sort === state.sortKey;
-    btn.classList.toggle('sorted', isActive);
-    btn.classList.toggle('desc', isActive && state.sortDesc);
-  });
+  updateListHeader();
   updateSelectionTools();
   updateSidebarActive();
   renderTabs();

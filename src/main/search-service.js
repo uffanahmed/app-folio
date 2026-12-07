@@ -83,6 +83,7 @@ const toResult = (dir, dirent, stats) => ({
   size: stats?.size ?? 0,
   modifiedMs: stats?.mtimeMs ?? 0,
   createdMs: stats?.birthtimeMs ?? 0,
+  accessedMs: stats?.atimeMs ?? 0,
   extension: dirent.isDirectory() ? '' : path.extname(dirent.name).slice(1).toLowerCase(),
 });
 

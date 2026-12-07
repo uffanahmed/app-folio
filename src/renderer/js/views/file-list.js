@@ -1,6 +1,6 @@
 import { el } from '../dom.js';
 import { state, sortOptions } from '../state.js';
-import { formatDate, formatSize } from '../utils/format.js';
+import { visibleListColumns } from './list-columns.js';
 import { arrangeEntries, flattenGroups } from '../utils/sort.js';
 import { updateStatusBar } from '../ui/status.js';
 import { svg } from '../ui/icons.js';
@@ -26,15 +26,15 @@ const LAYOUTS = {
     nameCell.className = 'name-cell';
     nameCell.append(...withPreview(li, entry, createGlyph(entry)), createName(entry));
 
-    const modified = document.createElement('span');
-    modified.className = 'meta';
-    modified.textContent = formatDate(entry.modifiedMs);
+    const cells = visibleListColumns().filter((column) => column.value).map((column) => {
+      const cell = document.createElement('span');
+      cell.className = `meta col-${column.id}`;
+      cell.textContent = column.value(entry);
+      cell.title = cell.textContent;
+      return cell;
+    });
 
-    const size = document.createElement('span');
-    size.className = 'meta';
-    size.textContent = entry.isDirectory ? '--' : formatSize(entry.size);
-
-    li.append(nameCell, modified, size);
+    li.append(nameCell, ...cells);
   },
 
   // Column rows: icon, name, and a chevron for folders (like Finder).

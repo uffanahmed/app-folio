@@ -320,7 +320,8 @@ button:disabled {
 
 .list-header {
   display: grid;
-  grid-template-columns: 1fr 180px 100px;
+  grid-template-columns: var(--list-columns, minmax(180px, 1fr) 170px 90px);
+  column-gap: 12px;
   padding: 4px 12px;
   border-bottom: 1px solid var(--border);
   color: var(--muted);
@@ -370,10 +371,20 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 
+.view-list .meta,
+.list-header button {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* List view: one row per item, columns aligned with the header. */
 .view-list li {
   display: grid;
-  grid-template-columns: 1fr 180px 100px;
+  grid-template-columns: var(--list-columns, minmax(180px, 1fr) 170px 90px);
+  column-gap: 12px;
   align-items: center;
   margin: 0 4px;
   padding: 4px 8px;
@@ -2219,4 +2230,12 @@ html[data-density="compact"] .favorite-group-row {
 
 .type-picker input {
   accent-color: var(--accent);
+}
+
+.column-menu .sort-menu-option:disabled,
+.column-menu .sort-menu-option:disabled:hover {
+  color: var(--text);
+  background: transparent;
+  opacity: 0.55;
+  cursor: default;
 }

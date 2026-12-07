@@ -21,6 +21,7 @@ function toEntry(dirPath, dirent, stats) {
     size: stats?.size ?? 0,
     modifiedMs: stats?.mtimeMs ?? 0,
     createdMs: stats?.birthtimeMs ?? 0,
+    accessedMs: stats?.atimeMs ?? 0,
     extension: dirent.isDirectory() ? '' : path.extname(dirent.name).slice(1).toLowerCase(),
   };
 }
@@ -53,6 +54,7 @@ async function statEntry(targetPath) {
     size: stats.size,
     modifiedMs: stats.mtimeMs,
     createdMs: stats.birthtimeMs,
+    accessedMs: stats.atimeMs,
     isDirectory: stats.isDirectory(),
   };
 }

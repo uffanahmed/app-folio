@@ -5,7 +5,8 @@ import { api } from './api.js';
 import { state } from './state.js';
 import { navigate, goBack, goForward, goUp, refresh, toggleHidden } from './navigation.js';
 import { handleSidebarContextAction, initSidebar, renderSidebar, toggleSidebar } from './ui/sidebar.js';
-import { setViewMode, setThumbSize, sortBy } from './ui/view-options.js';
+import { setViewMode, setThumbSize } from './ui/view-options.js';
+import { initListHeader } from './ui/list-header.js';
 import { applyMediaView } from './utils/media-folder.js';
 import { applyFolderSort } from './utils/folder-sort.js';
 import { applyDefaultView } from './utils/default-view.js';
@@ -42,7 +43,6 @@ const bindToolbar = () => {
   el.cutButton.addEventListener('click', () => runAction('cut'));
   el.trashButton.addEventListener('click', () => runAction('trash'));
   el.revealButton.addEventListener('click', () => runAction('reveal'));
-  el.sortButtons.forEach((btn) => btn.addEventListener('click', () => sortBy(btn.dataset.sort)));
   el.viewButtons.forEach((btn) => btn.addEventListener('click', () => setViewMode(btn.dataset.view)));
   el.thumbSize.addEventListener('change', () => setThumbSize(Number(el.thumbSize.value)));
 };
@@ -120,6 +120,7 @@ const init = async () => {
   initFileDragDrop();
   initFavoriteReorder();
   initSortMenu();
+  initListHeader();
   initSearch();
   initZoom();
   initTabs();

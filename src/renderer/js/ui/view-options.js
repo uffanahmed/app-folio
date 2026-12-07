@@ -45,13 +45,7 @@ export const setZoomStep = ({ mode, size }) => {
 };
 
 export const sortBy = (key) => {
-  if (state.sortKey === key) {
-    state.sortDesc = !state.sortDesc;
-  } else {
-    state.sortKey = key;
-    state.sortDesc = false;
-  }
-  refresh();
+  setSortAndGroup(state.sortKey === key ? { sortDesc: !state.sortDesc } : { sortKey: key, sortDesc: false });
 };
 
 // Applies any subset of sort/group settings, then re-renders the toolbar and list.
