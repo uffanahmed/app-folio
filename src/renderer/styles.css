@@ -2232,10 +2232,57 @@ html[data-density="compact"] .favorite-group-row {
   accent-color: var(--accent);
 }
 
-.column-menu .sort-menu-option:disabled,
-.column-menu .sort-menu-option:disabled:hover {
-  color: var(--text);
-  background: transparent;
-  opacity: 0.55;
+.sort-menu {
+  -webkit-app-region: no-drag;
+}
+
+.column-menu [hidden] {
+  display: none;
+}
+
+.column-menu .sort-menu-option.locked {
   cursor: default;
+}
+
+.column-menu .sort-menu-option.locked .sort-menu-check {
+  opacity: 0.55;
+}
+
+.list-header-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.column-resizer {
+  position: absolute;
+  top: -3px;
+  right: -10px;
+  bottom: -3px;
+  z-index: 1;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.column-resizer::after {
+  content: '';
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  left: 3px;
+  width: 1px;
+  background: var(--border);
+}
+
+.column-resizer:hover::after,
+html.resizing-column .column-resizer::after {
+  background: var(--accent, #0a84ff);
+}
+
+html.resizing-column,
+html.resizing-column * {
+  cursor: col-resize !important;
+  user-select: none;
 }

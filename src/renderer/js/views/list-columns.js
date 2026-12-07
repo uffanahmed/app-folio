@@ -2,6 +2,9 @@ import { formatDate, formatSize, parentOf } from '../utils/format.js';
 import { kindLabel } from './large-preview.js';
 
 const STORAGE_KEY = 'appfolio.listColumns';
+const WIDTHS_KEY = 'appfolio.listColumnWidths';
+const MIN_WIDTH = 50;
+const MIN_NAME_WIDTH = 120;
 const DEFAULT_VISIBLE = ['modified', 'size'];
 const DATE_WIDTH = 'minmax(90px, 170px)';
 
@@ -29,6 +32,18 @@ const readVisible = () => {
 
 let visible = readVisible();
 
+const readWidths = () => {
+  try {
+    const stored = JSON.parse(localStorage.getItem(WIDTHS_KEY));
+    if (stored && typeof stored === 'object') return stored;
+  } catch {
+    // Fall through to no custom widths.
+  }
+  return {};
+};
+
+let widths = readWidths();
+
 export const isListColumnVisible = (id) => id === 'name' || visible.has(id);
 
 export const visibleListColumns = () => LIST_COLUMNS.filter((column) => isListColumnVisible(column.id));
@@ -41,5 +56,23 @@ export const setListColumnVisible = (id, show) => {
   localStorage.setItem(STORAGE_KEY, JSON.stringify([...visible]));
 };
 
+const minWidthOf = (id) => (id === 'name' ? MIN_NAME_WIDTH : MIN_WIDTH);
+
+// Resized columns get a fixed pixel width; the rest keep their flexible default.
+export const setListColumnWidth = (id, px, { persist = true } = {}) => {
+  widths[id] = Math.max(minWidthOf(id), Math.round(px));
+  if (persist) localStorage.setItem(WIDTHS_KEY, JSON.stringify(widths));
+};
+
+export const resetListColumnWidth = (id) => {
+  if (id) delete widths[id];
+  else widths = {};
+  localStorage.setItem(WIDTHS_KEY, JSON.stringify(widths));
+};
+
+export const hasCustomListColumnWidths = () => Object.keys(widths).length > 0;
+
 // Shared by the header and every row so the cells line up.
-export const listGridTemplate = () => visibleListColumns().map((column) => column.width).join(' ');
+export const listGridTemplate = () => visibleListColumns()
+  .map((column) => (Number.isFinite(widths[column.id]) ? `${widths[column.id]}px` : column.width))
+  .join(' ');

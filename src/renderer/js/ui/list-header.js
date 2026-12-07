@@ -1,6 +1,15 @@
 import { el } from '../dom.js';
 import { state } from '../state.js';
-import { LIST_COLUMNS, isListColumnVisible, listGridTemplate, setListColumnVisible, visibleListColumns } from '../views/list-columns.js';
+import {
+  LIST_COLUMNS,
+  hasCustomListColumnWidths,
+  isListColumnVisible,
+  listGridTemplate,
+  resetListColumnWidth,
+  setListColumnVisible,
+  setListColumnWidth,
+  visibleListColumns,
+} from '../views/list-columns.js';
 import { renderList } from '../views/file-list.js';
 import { sortBy } from './view-options.js';
 
@@ -11,35 +20,50 @@ const close = () => {
   popup = null;
 };
 
-const columnOption = (column) => {
-  const checked = isListColumnVisible(column.id);
+const applyGridTemplate = () => {
+  document.documentElement.style.setProperty('--list-columns', listGridTemplate());
+};
+
+const menuButton = (label, onClick) => {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'sort-menu-option';
-  btn.setAttribute('role', 'menuitemcheckbox');
-  btn.setAttribute('aria-checked', String(checked));
-  btn.disabled = Boolean(column.locked);
   const mark = document.createElement('span');
   mark.className = 'sort-menu-check';
-  mark.textContent = checked ? '✓' : '';
   const text = document.createElement('span');
-  text.textContent = column.label;
+  text.textContent = label;
   btn.append(mark, text);
-  btn.addEventListener('click', () => {
-    setListColumnVisible(column.id, !checked);
-    updateListHeader();
-    renderList();
-    fillPopup();
-  });
+  btn.addEventListener('click', onClick);
   return btn;
 };
 
-// Stays open after a toggle so several columns can be picked in one go.
-const fillPopup = () => {
-  const heading = document.createElement('div');
-  heading.className = 'sort-menu-heading';
-  heading.textContent = 'Columns';
-  popup.replaceChildren(heading, ...LIST_COLUMNS.map(columnOption));
+// Items are updated in place (not rebuilt) so the hovered row keeps its highlight after a toggle.
+const syncColumnOptions = () => {
+  popup?.querySelectorAll('[data-column]').forEach((btn) => {
+    const checked = isListColumnVisible(btn.dataset.column);
+    btn.setAttribute('aria-checked', String(checked));
+    btn.querySelector('.sort-menu-check').textContent = checked ? '✓' : '';
+  });
+  const reset = popup?.querySelector('.column-menu-reset');
+  if (reset) reset.hidden = !hasCustomListColumnWidths();
+};
+
+const columnOption = (column) => {
+  const btn = menuButton(column.label, () => {
+    if (column.locked) return;
+    setListColumnVisible(column.id, !isListColumnVisible(column.id));
+    updateListHeader();
+    renderList();
+    syncColumnOptions();
+  });
+  btn.dataset.column = column.id;
+  btn.setAttribute('role', 'menuitemcheckbox');
+  if (column.locked) {
+    btn.classList.add('locked');
+    btn.setAttribute('aria-disabled', 'true');
+    btn.title = 'Name is always shown';
+  }
+  return btn;
 };
 
 const openColumnMenu = (x, y) => {
@@ -49,21 +73,80 @@ const openColumnMenu = (x, y) => {
   popup.setAttribute('role', 'menu');
   popup.addEventListener('click', (e) => e.stopPropagation());
   popup.addEventListener('contextmenu', (e) => e.preventDefault());
-  fillPopup();
+
+  const heading = document.createElement('div');
+  heading.className = 'sort-menu-heading';
+  heading.textContent = 'Columns';
+  const separator = document.createElement('div');
+  separator.className = 'sort-menu-separator column-menu-reset';
+  const reset = menuButton('Reset Column Widths', () => {
+    resetListColumnWidth();
+    applyGridTemplate();
+    close();
+  });
+  reset.classList.add('column-menu-reset');
+  popup.append(heading, ...LIST_COLUMNS.map(columnOption), separator, reset);
+  syncColumnOptions();
+  separator.hidden = reset.hidden;
+
   document.body.append(popup);
   const { width, height } = popup.getBoundingClientRect();
   popup.style.left = `${Math.max(8, Math.min(x, window.innerWidth - width - 8))}px`;
   popup.style.top = `${Math.max(8, Math.min(y, window.innerHeight - height - 8))}px`;
 };
 
-const renderHeaderButtons = () => {
-  el.listHeader.replaceChildren(...visibleListColumns().map((column) => {
+// Drags the right edge of a header cell; the width is saved when the drag ends.
+const startResize = (event, cell, columnId) => {
+  event.preventDefault();
+  event.stopPropagation();
+  const handle = event.currentTarget;
+  handle.setPointerCapture(event.pointerId);
+  const startX = event.clientX;
+  const startWidth = cell.getBoundingClientRect().width;
+  document.documentElement.classList.add('resizing-column');
+
+  const onMove = (e) => {
+    setListColumnWidth(columnId, startWidth + e.clientX - startX, { persist: false });
+    applyGridTemplate();
+  };
+  const onEnd = (e) => {
+    handle.removeEventListener('pointermove', onMove);
+    handle.removeEventListener('pointerup', onEnd);
+    handle.removeEventListener('pointercancel', onEnd);
+    document.documentElement.classList.remove('resizing-column');
+    setListColumnWidth(columnId, startWidth + e.clientX - startX);
+    applyGridTemplate();
+  };
+  handle.addEventListener('pointermove', onMove);
+  handle.addEventListener('pointerup', onEnd);
+  handle.addEventListener('pointercancel', onEnd);
+};
+
+const renderHeaderCells = () => {
+  const columns = visibleListColumns();
+  el.listHeader.replaceChildren(...columns.map((column, index) => {
+    const cell = document.createElement('div');
+    cell.className = 'list-header-cell';
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.dataset.column = column.id;
     btn.dataset.sort = column.sortKey;
     btn.textContent = column.label;
-    return btn;
+    cell.append(btn);
+    if (index < columns.length - 1) {
+      const handle = document.createElement('span');
+      handle.className = 'column-resizer';
+      handle.title = 'Drag to resize, double-click to reset';
+      handle.addEventListener('pointerdown', (e) => startResize(e, cell, column.id));
+      handle.addEventListener('click', (e) => e.stopPropagation());
+      handle.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        resetListColumnWidth(column.id);
+        applyGridTemplate();
+      });
+      cell.append(handle);
+    }
+    return cell;
   }));
 };
 
@@ -73,10 +156,10 @@ export const updateListHeader = () => {
   const ids = visibleListColumns().map((column) => column.id).join();
   if (el.listHeader.dataset.columns !== ids) {
     el.listHeader.dataset.columns = ids;
-    renderHeaderButtons();
+    renderHeaderCells();
   }
-  document.documentElement.style.setProperty('--list-columns', listGridTemplate());
-  el.listHeader.querySelectorAll('button').forEach((btn) => {
+  applyGridTemplate();
+  el.listHeader.querySelectorAll('button[data-sort]').forEach((btn) => {
     const isActive = btn.dataset.sort === state.sortKey;
     btn.classList.toggle('sorted', isActive);
     btn.classList.toggle('desc', isActive && state.sortDesc);
