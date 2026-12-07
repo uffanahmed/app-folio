@@ -45,6 +45,7 @@
             <button id="btn-trash" class="icon-btn" data-tool="trash" data-icon="trash" title="Move to Trash (⌘⌫)" aria-label="Move to Trash"></button>
           </div>
           <div class="toolbar-group" data-group="display">
+            <button id="btn-search" class="icon-btn" data-tool="search" data-icon="search" title="Search (⌘F)" aria-label="Search"></button>
             <button id="btn-reveal" class="icon-btn" data-tool="reveal" data-icon="reveal" title="Reveal in Finder" aria-label="Reveal in Finder"></button>
             <button id="btn-hidden" class="icon-btn" data-tool="hidden" data-icon="eye" title="Toggle hidden files (⌘⇧.)" aria-label="Toggle hidden files"></button>
             <button id="btn-refresh" class="icon-btn" data-tool="refresh" data-icon="refresh" title="Refresh (⌘R)" aria-label="Refresh"></button>
@@ -103,6 +104,42 @@
         ></div>
 
         <main class="content" id="content">
+          <form class="search-panel" id="search-panel" autocomplete="off" hidden>
+            <div class="search-row">
+              <label class="search-field">
+                <span class="search-field-icon" data-icon="search"></span>
+                <input id="search-query" type="search" spellcheck="false" placeholder="Search" aria-label="Search for" />
+              </label>
+              <select id="search-mode" class="search-select" title="Match rule" aria-label="Match rule">
+                <option value="contains">Contains</option>
+                <option value="exact">Matches exactly</option>
+                <option value="startsWith">Starts with</option>
+                <option value="endsWith">Ends with</option>
+                <option value="notContains">Doesn't contain</option>
+                <option value="wildcard">Wildcard (* and ?)</option>
+                <option value="regex">Regular expression</option>
+              </select>
+              <button type="button" id="search-types" class="search-select search-types" aria-haspopup="true" title="File types">All types</button>
+              <button type="submit" class="search-run">Search</button>
+              <button type="button" id="search-close" class="icon-btn" data-icon="close" title="Close search (Esc)" aria-label="Close search"></button>
+            </div>
+            <div class="search-options">
+              <label class="search-check"><input type="checkbox" id="search-files" checked /> File names</label>
+              <label class="search-check"><input type="checkbox" id="search-folders" checked /> Folder names</label>
+              <label class="search-check"><input type="checkbox" id="search-hidden-files" /> Hidden files</label>
+              <label class="search-check"><input type="checkbox" id="search-hidden-folders" /> Hidden folders</label>
+              <label class="search-check"><input type="checkbox" id="search-case" /> Case sensitive</label>
+              <label class="search-check search-deep" title="Search every subfolder. When off, only this folder and the folders directly inside it are searched.">
+                <input type="checkbox" id="search-deep" /> Deep search
+              </label>
+            </div>
+            <div class="search-progress" id="search-progress" hidden>
+              <div class="search-progress-track"><div class="search-progress-bar" id="search-progress-bar"></div></div>
+              <span class="search-progress-text" id="search-progress-text"></span>
+              <button type="button" class="search-stop" id="search-stop">Stop</button>
+            </div>
+            <div class="search-summary" id="search-summary" hidden></div>
+          </form>
           <div class="list-header" id="list-header">
             <button data-sort="name">Name</button>
             <button data-sort="modifiedMs">Modified</button>

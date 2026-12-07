@@ -13,6 +13,8 @@ const refresh = () => {
 
 export const setViewMode = (mode) => {
   if (!VIEW_MODES.includes(mode) || !isViewEnabled(mode)) return;
+  // Search results come from many folders, which column view can't show.
+  if (state.search && mode === 'columns') return;
   clearMediaRestore();
   state.viewMode = mode;
   localStorage.setItem(STORAGE_KEYS.viewMode, mode);
@@ -29,6 +31,7 @@ export const setThumbSize = (size) => {
 
 export const setZoomStep = ({ mode, size }) => {
   if (!VIEW_MODES.includes(mode) || !isViewEnabled(mode)) return;
+  if (state.search && mode === 'columns') return;
   if (mode === 'thumbnails' && !THUMB_SIZES.includes(size)) return;
   clearMediaRestore();
 

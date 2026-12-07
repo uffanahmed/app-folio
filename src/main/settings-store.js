@@ -23,6 +23,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   iconSet: null,
   views: { list: true, icons: true, thumbnails: true, gallery: true, columns: true },
   toolbar: {
+    search: true,
     hidden: true,
     newFolder: true,
     refresh: true,

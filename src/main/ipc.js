@@ -2,6 +2,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const fileService = require('./file-service');
+const { runSearch } = require('./search-service');
 const { buildContextMenu } = require('./menu');
 const { buildTransferPrompt } = require('./transfer-prompt');
 const pkg = require('../../package.json');
@@ -9,7 +10,33 @@ const pkg = require('../../package.json');
 // Cut/copy state lives here because Electron's clipboard can't hold file references.
 let fileClipboard = null; // { mode: 'copy' | 'cut', paths: string[] }
 
+// Running searches by "<webContentsId>:<searchId>", so a window can cancel its own search.
+const activeSearches = new Map();
+
+function registerSearchIpc() {
+  ipcMain.handle('search:start', async (event, searchId, root, options) => {
+    const key = `${event.sender.id}:${searchId}`;
+    const signal = { cancelled: false };
+    activeSearches.set(key, signal);
+    try {
+      return await runSearch(root, options, {
+        signal,
+        onBatch: (results, progress) => {
+          if (!event.sender.isDestroyed()) event.sender.send('search:batch', { searchId, results, progress });
+        },
+      });
+    } finally {
+      activeSearches.delete(key);
+    }
+  });
+  ipcMain.handle('search:cancel', (event, searchId) => {
+    const signal = activeSearches.get(`${event.sender.id}:${searchId}`);
+    if (signal) signal.cancelled = true;
+  });
+}
+
 function registerFileIpc() {
+  registerSearchIpc();
   ipcMain.handle('fs:home', () => app.getPath('home'));
   ipcMain.handle('fs:favorites', () => fileService.getFavorites());
   ipcMain.handle('fs:list', (_event, dirPath, options) => fileService.listDirectory(dirPath, options));

@@ -86,6 +86,23 @@ export const buildRows = (groups, mode, decorate) => {
   return rows;
 };
 
+// Search results come from many folders, so each row also says where it lives.
+const addSearchLocation = (li, entry) => {
+  const root = state.search.root;
+  const parent = entry.path.slice(0, entry.path.lastIndexOf('/')) || '/';
+  const relative = parent === root ? '' : parent.slice(root === '/' ? 1 : root.length + 1);
+  const location = document.createElement('span');
+  location.className = 'search-location';
+  location.textContent = relative ? `in ${relative}` : 'in this folder';
+  location.title = parent;
+  (li.querySelector('.name-cell') ?? li).append(location);
+};
+
+const emptyMessage = () => {
+  if (!state.search) return 'This folder is empty.';
+  return state.search.running ? 'Searching…' : 'No matching items.';
+};
+
 export const updateSelectionClasses = () => {
   el.list.querySelectorAll('li[data-path]').forEach((li) => {
     li.classList.toggle('selected', state.selected.has(li.dataset.path));
@@ -109,9 +126,11 @@ export const renderList = () => {
   el.browser.classList.remove(...VIEW_MODES.map((mode) => `mode-${mode}`));
   el.browser.classList.add(`mode-${state.viewMode}`);
   el.list.className = `file-list view-${state.viewMode}`;
-  el.list.replaceChildren(...buildRows(groups, state.viewMode));
+  el.list.className += state.search ? ' search-results' : '';
+  el.list.replaceChildren(...buildRows(groups, state.viewMode, state.search ? addSearchLocation : undefined));
   // An empty column is self-explanatory, and the overlay would cover the parent columns.
-  el.empty.hidden = state.entries.length > 0 || state.viewMode === 'columns';
+  el.empty.textContent = emptyMessage();
+  el.empty.hidden = state.entries.length > 0 || (state.viewMode === 'columns' && !state.search);
   updateSelectionClasses();
   updateStatusBar();
   emit('list-rendered');

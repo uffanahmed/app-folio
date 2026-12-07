@@ -91,6 +91,8 @@ function buildAppMenu({ settings, windows }) {
       { label: 'Copy', accelerator: 'CmdOrCtrl+C', ...textAware('copy', 'menu:copy') },
       { label: 'Paste', accelerator: 'CmdOrCtrl+V', ...textAware('paste', 'menu:paste') },
       { label: 'Select All', accelerator: 'CmdOrCtrl+A', ...textAware('selectAll', 'menu:select-all') },
+      { type: 'separator' },
+      { label: 'Find…', accelerator: 'CmdOrCtrl+F', click: send('menu:search') },
     ],
   };
 

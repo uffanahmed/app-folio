@@ -2,6 +2,7 @@ import { el } from '../dom.js';
 import { state } from '../state.js';
 import { load } from '../navigation.js';
 import { tabsEnabled } from '../settings.js';
+import { leaveSearchResults } from '../utils/search-state.js';
 import { resolveDefaultView } from '../utils/default-view.js';
 import { svg } from './icons.js';
 
@@ -44,6 +45,7 @@ const ensureActiveTab = () => {
 };
 
 const saveActive = () => {
+  leaveSearchResults();
   const tab = tabs.find((t) => t.id === activeId);
   if (tab) Object.assign(tab, snapshot());
 };

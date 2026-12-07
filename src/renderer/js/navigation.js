@@ -4,11 +4,13 @@ import { parentOf, isInside } from './utils/format.js';
 import { renderList } from './views/file-list.js';
 import { renderToolbar } from './ui/toolbar.js';
 import { showError } from './ui/status.js';
+import { leaveSearchResults } from './utils/search-state.js';
 import { applyMediaView } from './utils/media-folder.js';
 import { applyFolderSort } from './utils/folder-sort.js';
 import { applyDefaultView } from './utils/default-view.js';
 
 export const load = async (dirPath) => {
+  leaveSearchResults();
   try {
     const result = await api.list(dirPath, { showHidden: state.showHidden });
     const changedFolder = result.path !== state.path;

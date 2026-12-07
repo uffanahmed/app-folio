@@ -27,6 +27,7 @@ const THUMB_SIZES = [
 ];
 
 const TOOLBAR_OPTIONS = [
+  ['search', 'Search', 'Open the advanced search panel for the current folder (⌘F).'],
   ['hidden', 'Show hidden files', 'Toggle files and folders whose names start with a dot.'],
   ['newFolder', 'New folder', 'Create a folder in the current location.'],
   ['refresh', 'Refresh', 'Reload the current folder.'],
