@@ -10,6 +10,10 @@ export const leaveSearchResults = () => {
   if (search.running) api.cancelSearch(search.id);
   state.viewMode = search.savedView.mode;
   state.thumbSize = search.savedView.thumbSize;
+  // Virtual folders such as Recents use their own sort; put the folder's back.
+  ['sortKey', 'sortDesc', 'groupKey'].forEach((key) => {
+    if (key in search.savedView) state[key] = search.savedView[key];
+  });
   state.search = null;
   emit('search-ended');
   return true;

@@ -3,6 +3,7 @@ const os = require('node:os');
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const fileService = require('./file-service');
 const { runSearch } = require('./search-service');
+const places = require('./places-service');
 const { buildContextMenu } = require('./menu');
 const { buildTransferPrompt } = require('./transfer-prompt');
 const pkg = require('../../package.json');
@@ -42,7 +43,11 @@ function registerFileIpc() {
   ipcMain.handle('fs:list', (_event, dirPath, options) => fileService.listDirectory(dirPath, options));
   ipcMain.handle('fs:stat', (_event, targetPath) => fileService.statEntry(targetPath));
   ipcMain.handle('fs:info', (_event, targetPath) => fileService.getInfo(targetPath));
-  ipcMain.handle('fs:open', (_event, targetPath) => shell.openPath(targetPath));
+  ipcMain.handle('fs:open', async (_event, targetPath) => {
+    const error = await shell.openPath(targetPath);
+    if (!error) void places.rememberOpened(targetPath);
+    return error;
+  });
   ipcMain.handle('fs:reveal', (_event, targetPath) => shell.showItemInFolder(targetPath));
   ipcMain.handle('fs:trash', (_event, targetPath) => shell.trashItem(targetPath));
   ipcMain.handle('fs:mkdir', (_event, dirPath) => fileService.createFolder(dirPath));
@@ -201,10 +206,19 @@ function registerAppIpc({ settingsStore, iconSets, windows }) {
   ipcMain.on('window:open-settings', () => windows.openSettingsWindow());
 }
 
+function registerPlacesIpc({ windows }) {
+  ipcMain.handle('places:locations', () => places.listLocations());
+  ipcMain.handle('places:recents', () => places.listRecents());
+  ipcMain.handle('places:shared', () => places.sharedFolder());
+  ipcMain.handle('places:eject', (_event, mountPath) => places.ejectVolume(mountPath));
+  places.watchVolumes(() => windows.broadcast('places:changed'));
+}
+
 function registerIpc(services) {
   registerFileIpc();
   registerFavoriteIpc(services);
   registerAppIpc(services);
+  registerPlacesIpc(services);
 }
 
 module.exports = { registerIpc };

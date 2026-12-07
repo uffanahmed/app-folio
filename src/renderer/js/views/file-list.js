@@ -1,6 +1,7 @@
 import { el } from '../dom.js';
 import { state, sortOptions } from '../state.js';
 import { visibleListColumns } from './list-columns.js';
+import { isInside } from '../utils/format.js';
 import { arrangeEntries, flattenGroups } from '../utils/sort.js';
 import { updateStatusBar } from '../ui/status.js';
 import { svg } from '../ui/icons.js';
@@ -90,6 +91,15 @@ export const buildRows = (groups, mode, decorate) => {
 const addSearchLocation = (li, entry) => {
   const root = state.search.root;
   const parent = entry.path.slice(0, entry.path.lastIndexOf('/')) || '/';
+  if (state.search.virtual) {
+    const shown = state.home && isInside(parent, state.home) ? `~${parent.slice(state.home.length)}` : parent;
+    const location = document.createElement('span');
+    location.className = 'search-location';
+    location.textContent = `in ${shown}`;
+    location.title = parent;
+    (li.querySelector('.name-cell') ?? li).append(location);
+    return;
+  }
   const relative = parent === root ? '' : parent.slice(root === '/' ? 1 : root.length + 1);
   const location = document.createElement('span');
   location.className = 'search-location';
@@ -100,6 +110,7 @@ const addSearchLocation = (li, entry) => {
 
 const emptyMessage = () => {
   if (!state.search) return 'This folder is empty.';
+  if (state.search.virtual === 'recents') return state.search.running ? 'Loading Recents…' : 'No recent files.';
   return state.search.running ? 'Searching…' : 'No matching items.';
 };
 

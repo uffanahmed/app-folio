@@ -4,6 +4,7 @@ import { state } from '../state.js';
 import { navigate } from '../navigation.js';
 import { setStatus } from './status.js';
 import { renderBreadcrumb } from './breadcrumb.js';
+import { initCrumbMenu } from './crumb-menu.js';
 
 // Typed paths: "~" expands to home; only existing folders are accepted.
 const expandPath = (input) => {
@@ -68,7 +69,8 @@ export const initAddressBar = () => {
 
   el.breadcrumb.addEventListener('click', (e) => {
     const crumb = e.target.closest('.crumb');
-    if (!crumb || crumb.dataset.path === state.path) return;
+    if (!crumb || crumb.classList.contains('current') || crumb.dataset.path === state.path) return;
     navigate(crumb.dataset.path);
   });
+  initCrumbMenu(navigate);
 };

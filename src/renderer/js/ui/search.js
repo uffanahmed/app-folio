@@ -281,6 +281,17 @@ export const closeSearch = async () => {
   await exitResults();
 };
 
+// Hides the form without reloading the folder (the caller shows something else).
+export const closeSearchPanel = async () => {
+  if (!isOpen()) return;
+  clearTimeout(typingTimer);
+  closeTypePicker();
+  ui.panel.hidden = true;
+  el.searchButton?.classList.remove('active');
+  showSummary('');
+  setProgress(null);
+};
+
 export const toggleSearch = () => (isOpen() ? closeSearch() : openSearch());
 
 export const initSearch = () => {

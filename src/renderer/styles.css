@@ -1408,7 +1408,10 @@ input:focus-visible {
 .list-header {
   min-height: 37px;
   align-items: center;
-  padding: 3px 16px;
+  /* Matches the list's padding plus the row padding so header cells sit over row cells. */
+  padding: 3px calc(10px + var(--list-row-pad) + var(--list-scrollbar, 0px)) 3px calc(10px + var(--list-row-pad));
+  overflow: hidden;
+  flex: none;
   border-bottom-color: var(--border);
   background: var(--surface-glass);
 }
@@ -1450,7 +1453,7 @@ input:focus-visible {
 .view-list li {
   min-height: 39px;
   margin: 1px 0;
-  padding: 5px 10px;
+  padding: 5px var(--list-row-pad);
 }
 
 .view-list .name-cell {
@@ -1659,13 +1662,25 @@ html.is-resizing-panels * {
 html[data-density="comfortable"] .view-list li {
   min-height: 48px;
   margin: 3px 0;
-  padding: 8px 12px;
+  padding: 8px var(--list-row-pad);
 }
 
 html[data-density="compact"] .view-list li {
   min-height: 29px;
   margin: 0;
-  padding: 2px 8px;
+  padding: 2px var(--list-row-pad);
+}
+
+:root {
+  --list-row-pad: 10px;
+}
+
+html[data-density="comfortable"] {
+  --list-row-pad: 12px;
+}
+
+html[data-density="compact"] {
+  --list-row-pad: 8px;
 }
 
 html[data-density="comfortable"] .view-columns li {
@@ -2285,4 +2300,86 @@ html.resizing-column,
 html.resizing-column * {
   cursor: col-resize !important;
   user-select: none;
+}
+
+/* Recents / Shared above Favorites and the Locations section below it. */
+.sidebar-places {
+  margin-bottom: 14px;
+}
+
+.sidebar-locations-heading {
+  margin-top: 16px;
+}
+
+.side-eject {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.sidebar li:hover .side-eject,
+.sidebar li.active .side-eject,
+.side-eject:focus-visible {
+  opacity: 1;
+}
+
+.side-eject:hover {
+  background: var(--hover);
+  color: var(--text-strong);
+}
+
+.side-eject .icon {
+  width: 12px;
+  height: 12px;
+}
+
+/* Folder list opened by right-clicking a breadcrumb. */
+.crumb.open {
+  background: var(--hover);
+}
+
+.crumb-menu {
+  min-width: 220px;
+  max-width: 360px;
+  overflow-y: auto;
+}
+
+.crumb-menu-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent, #0a84ff);
+}
+
+.crumb-menu-icon .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.crumb-menu-option:hover .crumb-menu-icon {
+  color: inherit;
+}
+
+.crumb-menu-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crumb-menu-message {
+  padding: 6px 10px;
+  color: var(--muted);
+  font-size: 12px;
 }

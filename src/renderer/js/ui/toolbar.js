@@ -16,7 +16,7 @@ export const updateSelectionTools = () => {
 };
 
 export const renderToolbar = () => {
-  el.folderTitle.textContent = state.path.split('/').pop() || '/';
+  el.folderTitle.textContent = state.search?.virtual === 'recents' ? 'Recents' : state.path.split('/').pop() || '/';
   if (!el.pathbar.classList.contains('editing')) renderBreadcrumb();
   el.back.disabled = state.historyIndex <= 0;
   el.forward.disabled = state.historyIndex >= state.history.length - 1;

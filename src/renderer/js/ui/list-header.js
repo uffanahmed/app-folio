@@ -12,6 +12,7 @@ import {
 } from '../views/list-columns.js';
 import { renderList } from '../views/file-list.js';
 import { sortBy } from './view-options.js';
+import { on } from '../events/bus.js';
 
 let popup = null;
 
@@ -150,6 +151,13 @@ const renderHeaderCells = () => {
   }));
 };
 
+// The header sits outside the scrolling list, so it mirrors the list's horizontal scroll
+// and reserves room for the list's scrollbar to keep the columns lined up.
+const syncWithList = () => {
+  el.listHeader.style.setProperty('--list-scrollbar', `${el.list.offsetWidth - el.list.clientWidth}px`);
+  el.listHeader.scrollLeft = el.list.scrollLeft;
+};
+
 // Rebuilds the header when the visible columns change and marks the sorted column.
 export const updateListHeader = () => {
   el.listHeader.hidden = state.viewMode !== 'list';
@@ -159,6 +167,7 @@ export const updateListHeader = () => {
     renderHeaderCells();
   }
   applyGridTemplate();
+  syncWithList();
   el.listHeader.querySelectorAll('button[data-sort]').forEach((btn) => {
     const isActive = btn.dataset.sort === state.sortKey;
     btn.classList.toggle('sorted', isActive);
@@ -176,6 +185,15 @@ export const initListHeader = () => {
     e.stopPropagation();
     openColumnMenu(e.clientX, e.clientY);
   });
+  el.list.addEventListener('scroll', syncWithList, { passive: true });
+  // Sideways scrolling over the header scrolls the list (the header itself only follows).
+  el.listHeader.addEventListener('wheel', (e) => {
+    if (!e.deltaX) return;
+    el.list.scrollLeft += e.deltaX;
+  }, { passive: true });
+  on('list-rendered', syncWithList);
+  window.addEventListener('resize', syncWithList);
+
   document.addEventListener('click', close);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && popup) close();

@@ -7,6 +7,7 @@ import { navigate, goBack, goForward, goUp, refresh, toggleHidden } from './navi
 import { handleSidebarContextAction, initSidebar, renderSidebar, toggleSidebar } from './ui/sidebar.js';
 import { setViewMode, setThumbSize } from './ui/view-options.js';
 import { initListHeader } from './ui/list-header.js';
+import { initPlaces } from './ui/places.js';
 import { applyMediaView } from './utils/media-folder.js';
 import { applyFolderSort } from './utils/folder-sort.js';
 import { applyDefaultView } from './utils/default-view.js';
@@ -127,6 +128,7 @@ const init = async () => {
   initInfoPanel();
   initPanelResizers();
   initSidebar();
+  initPlaces(navigate);
   initGallery();
   initColumns({ navigate, selectOnly });
   bindToolbar();

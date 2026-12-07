@@ -22,8 +22,10 @@ let selectFavorite = null;
 let renderToken = 0;
 
 export const updateSidebarActive = () => {
-  el.favorites.querySelectorAll('li').forEach((li) => {
-    li.classList.toggle('active', li.dataset.path === state.path);
+  const virtual = state.search?.virtual;
+  el.sidebar.querySelectorAll('li').forEach((li) => {
+    const active = li.dataset.place ? li.dataset.place === virtual : !virtual && li.dataset.path === state.path;
+    li.classList.toggle('active', active);
   });
 };
 
@@ -120,6 +122,7 @@ export const initSidebar = () => {
   );
   el.sidebar.addEventListener('contextmenu', (event) => {
     event.preventDefault();
+    if (event.target.closest('li[data-place]')) return;
     const item = event.target.closest('li[data-favorite-type]');
     if (!item || !el.sidebar.contains(item)) {
       api.showContextMenu({ source: 'sidebar', itemType: 'root' });

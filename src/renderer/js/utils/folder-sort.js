@@ -28,7 +28,7 @@ export const applyFolderSort = (dirPath) => {
 };
 
 export const rememberFolderSort = () => {
-  if (state.settings?.folderSortBehavior !== 'last' || !state.path) return;
+  if (state.settings?.folderSortBehavior !== 'last' || !state.path || state.search?.virtual) return;
   const all = readAll();
   all[state.path] = Object.fromEntries(FIELDS.map((field) => [field, state[field]]));
   localStorage.setItem(STORAGE_KEY, JSON.stringify(all));

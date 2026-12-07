@@ -11,8 +11,11 @@ const crumbsFor = (dirPath) => {
   ];
 };
 
+const VIRTUAL_NAMES = { recents: 'Recents' };
+
 export const renderBreadcrumb = () => {
-  const crumbs = crumbsFor(state.path);
+  const virtual = state.search?.virtual;
+  const crumbs = virtual ? [{ name: VIRTUAL_NAMES[virtual] ?? virtual, path: '' }] : crumbsFor(state.path);
   const nodes = [];
   crumbs.forEach((crumb, i) => {
     if (i > 0) {
