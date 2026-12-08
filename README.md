@@ -1,0 +1,238 @@
+# Folio: Best File Explorer for macOS
+
+Folio is a fast, modern, and feature-packed file explorer for macOS, built with Electron. It brings list, icon, thumbnail, gallery, and column views, tabs, quick video preview, Quick Look, drag-box selection, and fully configurable keyboard shortcuts to a Finder alternative you can read, change, and make your own.
+
+ADD_HERE_ANIMATION_FOR_QUICK_VIDEO_SCRUB_PREVIEW
+
+## Table of Contents
+
+- [Features](#features)
+- [Screenshots and Demos](#screenshots-and-demos)
+- [Requirements](#requirements)
+- [Getting Started](#getting-started)
+- [Using Folio](#using-folio)
+- [Settings](#settings)
+- [Keyboard Shortcuts](#keyboard-shortcuts)
+- [Project Structure](#project-structure)
+- [Development](#development)
+- [Troubleshooting](#troubleshooting)
+- [Contributing](#contributing)
+- [Author](#author)
+- [License](#license)
+- [Keywords](#keywords)
+
+## Features
+
+### Views
+
+- **List view** with resizable, reorderable, and persistent columns (name, date modified, date created, size, kind).
+- **Column reset** to restore the default columns: Name, Date Modified, Date Created, Size, Kind.
+- **Icon view** and **thumbnail view** with adjustable thumbnail size.
+- **Gallery view** for browsing photos and videos.
+- **Column view** (Miller columns) that opens folders in a new column to the right.
+- **Default view** per app, or **last used view** per session.
+- **Photo and video folders**: when more than 80% of a folder's files are pictures or videos, the folder opens in a media view you choose.
+- **Folder media mosaic**: folder icons show a random mosaic of the pictures and videos inside.
+
+### Quick Preview and Quick Look
+
+- **Quick video preview** with two modes:
+  - **Play on hover**: videos play without sound when the pointer is over the thumbnail.
+  - **Scrub with pointer**: move the pointer left to right over a thumbnail to step through the video from 0% to 100%. A vertical scrub line shows the current position.
+- **Quick Look** with the Space key for previewing files with the native macOS previewer.
+- Video previews are off by default and flagged in Settings because they use more CPU while active.
+
+### Tabs and Navigation
+
+- **Tabs** with optional **tab path** display under each tab name. Long paths truncate at the beginning, so the end of the path stays visible (for example `…med/Downloads`).
+- **Move to tab** and **Copy to tab** submenus in the right-click menu when several tabs are open.
+- **Breadcrumb address bar** with folder menus for quick jumps.
+- **Sidebar** with Favorites, Recents, Shared, and Locations.
+- **Middle-click** a folder to open it in a new tab.
+- **Full keyboard navigation**: go up with Backspace, open with Enter or Cmd+Down.
+
+### File Operations
+
+- **Create folder**, **copy**, **cut**, **paste**, **delete**, and **duplicate** from the header or the context menu.
+- **Move to** and **copy to** for files and folders across tabs.
+- **Drag and drop** files and folders within the app.
+
+### Selection
+
+- **Drag-box selection** in every view. Drag on empty space to select every item the box touches. Cmd or Shift while dragging adds to the existing selection.
+- **Cmd/Ctrl-click** and **Shift-click** for multiple selection.
+- **Selection using checkbox** (optional): show a checkbox on each item in list, icon, and thumbnail views for selecting several items without modifier keys.
+
+### Sorting and Grouping
+
+- Sort by name, date modified, date created, size, or kind, in ascending or descending order.
+- Group by kind, date, size, or none, with a group order option.
+- Remember sort and group **per folder**, or use one default for all folders.
+
+### Search
+
+- Search across folders from the search box.
+
+### Customization
+
+- **Color scheme** and **density** options.
+- **Icon sets**: modern file icon collections, with more available.
+- **Fully configurable keyboard shortcuts** with a settings page to rebind any action.
+- **Toolbar** buttons you can show or hide.
+- **Settings are saved locally** and survive restarts.
+
+### Performance
+
+- Media thumbnails load lazily, and folder mosaics are cached for a short time to keep folders fast to open.
+
+## Screenshots and Demos
+
+ADD_HERE_ANIMATION_FOR_FILE_MODE_CHANGE
+
+ADD_HERE_ANIMATION_FOR_DRAG_BOX_SELECTION
+
+ADD_HERE_ANIMATION_FOR_TAB_MOVE_AND_COPY
+
+ADD_HERE_ANIMATION_FOR_FOLDER_MEDIA_MOSAIC
+
+ADD_HERE_ANIMATION_FOR_SETTINGS
+
+## Requirements
+
+- **macOS** (Folio is built and tested for macOS; Electron builds for other platforms may need adjustments).
+- **Node.js** (a current LTS release) and **npm** or **yarn**.
+
+## Getting Started
+
+Clone the repository and install dependencies:
+
+```bash
+git clone https://github.com/uffanahmed/app-folio.git
+cd app-folio
+npm install
+```
+
+Start Folio:
+
+```bash
+npm start
+```
+
+Start in development mode with developer tools:
+
+```bash
+npm run dev
+```
+
+Run the test suite:
+
+```bash
+npm test
+```
+
+## Using Folio
+
+1. Launch Folio with `npm start`.
+2. Use the sidebar to jump to Favorites, Recents, or Locations, or type a path in the address bar.
+3. Switch views from the toolbar: list, icons, thumbnails, gallery, or columns.
+4. Middle-click a folder to open it in a new tab. Right-click and choose **Move to** or **Copy to** to send items to another tab.
+5. Press **Space** on a file for Quick Look.
+6. Turn on **Quick video preview** in Settings to preview videos from thumbnails.
+
+## Settings
+
+Open Settings from the app menu. The main sections are:
+
+| Section | What it controls |
+| --- | --- |
+| Appearance | Color scheme and density |
+| Icons | Icon set |
+| Views | Toolbar views, default and last used view, sorting and grouping, media folders, selection checkboxes, folder mosaic, quick video preview |
+| Toolbar | Header buttons |
+| Tabs | Tab bar and tab path display |
+| Keyboard | Rebind keyboard shortcuts |
+
+## Keyboard Shortcuts
+
+Defaults. Every shortcut can be changed in Settings → Keyboard. `Mod` is Cmd on macOS.
+
+| Action | Shortcut |
+| --- | --- |
+| Enclosing folder (go up) | Backspace |
+| Open selected item | Enter, Mod+ArrowDown |
+| Quick Look preview | Space |
+| Rename | F2, Mod+Enter |
+| Move to Trash | Mod+Backspace |
+| Duplicate | Mod+D |
+| Clear selection | Escape |
+| Next tab | Mod+Shift+] |
+| Previous tab | Mod+Shift+[ |
+
+## Project Structure
+
+```text
+app-folio/
+├── src/
+│   ├── main/                 Electron main process (CommonJS)
+│   │   ├── main.js           App entry point and windows
+│   │   ├── ipc.js            IPC handlers for files, settings, and menus
+│   │   ├── file-service.js   File system operations
+│   │   ├── folder-mosaic.js  Media sampling for folder mosaics
+│   │   ├── search-service.js Search across folders
+│   │   ├── settings-store.js Settings persistence and validation
+│   │   └── media-protocol.js Local media URLs for previews
+│   ├── preload/              Secure bridge between main and renderer
+│   └── renderer/             UI (ES modules)
+│       ├── js/views/         List, icons, thumbnails, gallery, columns, previews
+│       ├── js/events/        Keyboard, mouse, drag and drop, marquee selection
+│       ├── js/settings/      Settings page
+│       └── js/utils/         Sorting, formatting, geometry, media helpers
+├── resources/                App resources and icon sets
+└── test/                     Node test runner tests
+```
+
+## Development
+
+- The **main process** is CommonJS. The **renderer** uses ES modules.
+- Settings are validated in `src/main/settings-store.js`. Add new settings there first, then bind them in `src/renderer/js/settings/settings-page.js`.
+- Keep UI changes in `src/renderer/js/views/` and styles in `src/renderer/styles.css`.
+- Run `npm test` before opening a pull request.
+
+## Troubleshooting
+
+- **Video previews are slow or use much CPU**: turn off Quick video preview, or use the thumbnail view for large folders.
+- **Folder mosaic is not showing**: the folder must have more than 80% pictures or videos, and the setting must be on.
+- **Keyboard shortcut does not work**: check for a conflict in Settings → Keyboard.
+
+## Contributing
+
+Contributions are welcome. You can fix bugs, add features, improve documentation, or suggest ideas.
+
+1. Fork the repository.
+2. Create a branch: `git checkout -b feat/my-feature`.
+3. Make your change and run `npm test`.
+4. Commit with a short prefix such as `feat:`, `fix:`, or `docs:`.
+5. Open a pull request.
+
+Open an issue at [github.com/uffanahmed/app-folio/issues](https://github.com/uffanahmed/app-folio/issues) for bugs or ideas.
+
+## Author
+
+**Uffan Ahmed**
+
+- Email: [uffan.ahmed@gmail.com](mailto:uffan.ahmed@gmail.com)
+- Website: [www.uffanahmed.com](https://www.uffanahmed.com)
+- GitHub: [uffanahmed](https://github.com/uffanahmed)
+
+Folio was designed and built by Uffan Ahmed. If Folio helps you, a star on GitHub and a credit to the author are appreciated.
+
+## License
+
+Folio is open-source software released under the **MIT License**. Anyone may use, copy, modify, merge, publish, distribute, sublicense, or clone it, for personal or commercial purposes, without asking the author for approval. The only requirement is to keep the copyright notice and license text in copies or substantial portions of the software. See [LICENSE](LICENSE) for the full text.
+
+Copyright (c) 2026 Uffan Ahmed
+
+## Keywords
+
+macOS file explorer, best file explorer for Mac, Finder alternative, Mac file manager, Electron file manager, open source file explorer, Mac file browser, file manager for macOS, Finder replacement, list view, icon view, thumbnail view, gallery view, column view, Miller columns, tabs, tabbed file explorer, move to tab, copy to tab, tab path, quick video preview, video scrub preview, hover video preview, Quick Look, drag box selection, marquee selection, checkbox selection, folder preview, folder mosaic, media folder view, sort and group files, keyboard navigation, keyboard shortcuts, configurable shortcuts, duplicate files, copy paste files, file search, favorites sidebar, recents, breadcrumb navigation, icon sets, Electron app, Node.js, JavaScript file manager, Uffan Ahmed, Folio
+
