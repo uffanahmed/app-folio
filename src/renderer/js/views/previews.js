@@ -83,6 +83,9 @@ function attachQuickVideoPreview(li, media) {
     return;
   }
 
+  // The marker shows where the pointer is on the video's timeline.
+  const marker = document.createElement('span');
+  marker.className = 'scrub-line';
   let ratio = 0;
   let frame = null;
   const seek = () => {
@@ -95,12 +98,15 @@ function attachQuickVideoPreview(li, media) {
     const { left, width } = media.getBoundingClientRect();
     if (width <= 0) return;
     ratio = clamp((event.clientX - left) / width, 0, 1);
+    marker.style.left = `${ratio * 100}%`;
+    if (!marker.isConnected) media.after(marker);
     // One seek per animation frame keeps fast pointer movement from queuing decodes.
     if (frame === null) frame = requestAnimationFrame(seek);
   });
   li.addEventListener('pointerleave', () => {
     if (frame !== null) cancelAnimationFrame(frame);
     frame = null;
+    marker.remove();
     media.currentTime = THUMBNAIL_TIME;
   });
 }

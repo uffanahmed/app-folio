@@ -3,6 +3,7 @@ import { mountIcons } from '../ui/icons.js';
 import { mediaUrl } from '../utils/media.js';
 import { pickIconSet } from '../utils/icon-resolver.js';
 import { applyAppearance, loadColorSchemes } from '../utils/color-schemes.js';
+import { SHORTCUT_ACTIONS, comboFromEvent, formatCombo, isMacPlatform, normalizeCombo } from '../utils/shortcuts.js';
 
 const VIEW_OPTIONS = [
   ['list', 'List view', 'Rows with name, date and size columns.'],
@@ -341,6 +342,140 @@ const renderToolbar = () => {
   );
 };
 
+const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta', 'OS'];
+const MAX_COMBOS_PER_ACTION = 10;
+let recordingActionId = null;
+let recordingListener = null;
+
+const shortcutError = (message = '') => {
+  const el = $('shortcut-error');
+  el.textContent = message;
+  el.hidden = !message;
+};
+
+const combosFor = (action) => {
+  const custom = settings.keyboard?.bindings?.[action.id];
+  const combos = Array.isArray(custom) ? custom : action.defaults;
+  return combos.map(normalizeCombo).filter(Boolean);
+};
+
+const isCustomized = (action) => Array.isArray(settings.keyboard?.bindings?.[action.id]);
+
+const saveCombos = (action, combos) => {
+  shortcutError();
+  return update({ keyboard: { bindings: { [action.id]: combos } } });
+};
+
+const stopRecording = () => {
+  if (recordingListener) document.removeEventListener('keydown', recordingListener, true);
+  recordingListener = null;
+  recordingActionId = null;
+};
+
+const onRecordedCombo = (action, combo) => {
+  const owner = SHORTCUT_ACTIONS.find((other) => other !== action && combosFor(other).includes(combo));
+  if (owner) {
+    shortcutError(`${formatCombo(combo)} is already used by "${owner.label}".`);
+    return;
+  }
+  const current = combosFor(action);
+  if (current.includes(combo)) return shortcutError(`${formatCombo(combo)} is already set for this action.`);
+  if (current.length >= MAX_COMBOS_PER_ACTION) {
+    shortcutError(`An action can have up to ${MAX_COMBOS_PER_ACTION} shortcuts.`);
+    return;
+  }
+  saveCombos(action, [...current, combo]);
+};
+
+const startRecording = (action) => {
+  stopRecording();
+  shortcutError();
+  recordingActionId = action.id;
+  recordingListener = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === 'Escape') {
+      stopRecording();
+      renderShortcuts();
+      return;
+    }
+    const combo = comboFromEvent(event);
+    if (!combo) {
+      if (!MODIFIER_KEYS.includes(event.key)) {
+        shortcutError(`Use a supported key, optionally with ${isMacPlatform() ? 'Cmd' : 'Ctrl'}, Shift or Alt.`);
+      }
+      return;
+    }
+    stopRecording();
+    onRecordedCombo(action, combo);
+  };
+  document.addEventListener('keydown', recordingListener, true);
+  renderShortcuts();
+};
+
+const shortcutChip = (action, combo) => {
+  const chip = document.createElement('button');
+  chip.type = 'button';
+  chip.className = 'shortcut-chip';
+  chip.title = 'Remove shortcut';
+  chip.setAttribute('aria-label', `Remove ${formatCombo(combo)} from ${action.label}`);
+  chip.textContent = `${formatCombo(combo)} ×`;
+  chip.addEventListener('click', () => {
+    stopRecording();
+    saveCombos(action, combosFor(action).filter((item) => item !== combo));
+  });
+  return chip;
+};
+
+const shortcutRow = (action) => {
+  const row = document.createElement('div');
+  row.className = 'shortcut-row';
+
+  const label = document.createElement('span');
+  label.className = 'shortcut-label';
+  label.textContent = action.label;
+
+  const combos = document.createElement('div');
+  combos.className = 'shortcut-combos';
+  combos.append(...combosFor(action).map((combo) => shortcutChip(action, combo)));
+
+  const recording = recordingActionId === action.id;
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = `btn shortcut-add${recording ? ' recording' : ''}`;
+  add.textContent = recording ? 'Press keys… (Esc to cancel)' : 'Add shortcut';
+  add.addEventListener('click', () => {
+    if (recordingActionId === action.id) {
+      stopRecording();
+      renderShortcuts();
+    } else {
+      startRecording(action);
+    }
+  });
+
+  const actions = document.createElement('div');
+  actions.className = 'shortcut-actions';
+  actions.append(add);
+  if (isCustomized(action)) {
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.className = 'btn';
+    reset.textContent = 'Reset';
+    reset.addEventListener('click', () => {
+      stopRecording();
+      saveCombos(action, null);
+    });
+    actions.append(reset);
+  }
+
+  row.append(label, combos, actions);
+  return row;
+};
+
+const renderShortcuts = () => {
+  $('shortcut-list').replaceChildren(...SHORTCUT_ACTIONS.map(shortcutRow));
+};
+
 const renderVideoPreview = () => {
   const preview = settings.videoPreview;
   $('video-preview-toggle').checked = preview.enabled;
@@ -362,6 +497,7 @@ const render = () => {
   renderSorting();
   renderMediaFolders();
   renderToolbar();
+  renderShortcuts();
   $('tabs-toggle').checked = settings.tabs;
 };
 
@@ -403,6 +539,12 @@ const bind = () => {
   $('btn-reload-icons').addEventListener('click', async () => {
     iconSets = await api.reloadIconSets();
     render();
+  });
+  $('btn-reset-shortcuts').addEventListener('click', () => {
+    stopRecording();
+    const bindings = Object.fromEntries(SHORTCUT_ACTIONS.map((action) => [action.id, null]));
+    shortcutError();
+    update({ keyboard: { bindings } });
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') window.close();

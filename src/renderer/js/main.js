@@ -22,7 +22,6 @@ import { initListEvents } from './events/list-events.js';
 import { initFileDragDrop } from './events/file-drag-drop.js';
 import { initFavoriteReorder } from './events/favorite-reorder.js';
 import { initZoom } from './events/zoom.js';
-import { initQuickLook } from './ui/quick-look.js';
 import { initGallery } from './views/gallery.js';
 import { initColumns } from './views/columns.js';
 import { renderList } from './views/file-list.js';
@@ -117,7 +116,6 @@ const init = async () => {
 
   initAddressBar();
   initKeyboard();
-  initQuickLook();
   initListEvents();
   initFileDragDrop();
   initFavoriteReorder();

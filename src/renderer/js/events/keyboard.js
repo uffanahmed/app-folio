@@ -1,16 +1,45 @@
 import { state } from '../state.js';
 import { clearSelection, moveSelection, selectOnly } from '../selection.js';
-import { openSelected, runAction } from '../actions.js';
-import { navigate } from '../navigation.js';
+import { openSelected, previewSelected, runAction } from '../actions.js';
+import { goUp, navigate } from '../navigation.js';
 import { parentOf } from '../utils/format.js';
-import { isQuickLookOpen, closeQuickLook, toggleQuickLook } from '../ui/quick-look.js';
 import { cycleTab } from '../ui/tabs.js';
-import { tabsEnabled } from '../settings.js';
+import { shortcutsFor, tabsEnabled } from '../settings.js';
+import { SHORTCUT_ACTIONS, matchesShortcut } from '../utils/shortcuts.js';
 
 const isTypingTarget = (target) =>
   ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName) || target?.isContentEditable === true;
 
+// Bare keys like Enter and Space only act on the file list, so they keep their normal behavior on buttons and dialogs.
+const isListTarget = (target) => target === document.body || Boolean(target?.closest?.('#file-list'));
+
 const ARROW_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+
+const SHORTCUT_HANDLERS = {
+  goUp: () => goUp(),
+  openSelected: () => openSelected(),
+  quickLook: () => previewSelected(),
+  rename: () => runAction('rename'),
+  trash: () => runAction('trash'),
+  duplicate: () => runAction('duplicate'),
+  clearSelection: () => clearSelection(),
+  nextTab: () => tabsEnabled() && cycleTab(1),
+  previousTab: () => tabsEnabled() && cycleTab(-1),
+};
+
+const LIST_ONLY_ACTIONS = new Set(SHORTCUT_ACTIONS.filter((action) => action.listOnly).map((action) => action.id));
+
+const runShortcut = (event) => {
+  for (const action of SHORTCUT_ACTIONS) {
+    const combos = shortcutsFor(action.id);
+    if (!matchesShortcut(event, combos)) continue;
+    if (LIST_ONLY_ACTIONS.has(action.id) && !isListTarget(event.target)) continue;
+    event.preventDefault();
+    SHORTCUT_HANDLERS[action.id]();
+    return true;
+  }
+  return false;
+};
 
 const selectFirst = () => {
   if (state.entries.length) moveSelection('Home');
@@ -32,46 +61,21 @@ const handleColumnArrow = async (key) => {
   selectFirst();
 };
 
-// Menu accelerators handle Cmd+C/X/V/A/R/N and the rest. These keys have no menu item.
+// Menu accelerators handle Cmd+C/X/V/A/R/N and the rest. Shortcuts here come from the Keyboard settings.
 export const initKeyboard = () => {
   document.addEventListener('keydown', (e) => {
     if (isTypingTarget(e.target)) return;
     const mod = e.metaKey || e.ctrlKey;
 
-    if (isQuickLookOpen() && (e.key === 'Escape' || e.key === ' ')) {
-      e.preventDefault();
-      closeQuickLook();
+    if (runShortcut(e)) {
       return;
     }
-    if (e.key === ' ' && !mod && !e.altKey && (e.target === document.body || e.target.closest?.('#file-list'))) {
-      e.preventDefault();
-      toggleQuickLook();
-    } else if (mod && e.shiftKey && (e.code === 'BracketLeft' || e.code === 'BracketRight') && tabsEnabled()) {
-      e.preventDefault();
-      cycleTab(e.code === 'BracketLeft' ? -1 : 1);
-    } else if (state.viewMode === 'columns' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !mod && !e.altKey) {
+    if (state.viewMode === 'columns' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !mod && !e.altKey) {
       e.preventDefault();
       handleColumnArrow(e.key);
     } else if (ARROW_KEYS.includes(e.key) && !mod && !e.altKey) {
       e.preventDefault();
       moveSelection(e.key, { extend: e.shiftKey });
-    } else if (e.key === 'ArrowDown' && mod) {
-      e.preventDefault();
-      openSelected();
-    } else if (e.key === 'Enter' && !mod && e.target === document.body) {
-      e.preventDefault();
-      openSelected();
-    } else if (e.key === 'F2' || (e.key === 'Enter' && mod)) {
-      e.preventDefault();
-      runAction('rename');
-    } else if (e.key === 'Backspace' && mod) {
-      e.preventDefault();
-      runAction('trash');
-    } else if (e.key.toLowerCase() === 'd' && mod && !e.shiftKey && !e.altKey) {
-      e.preventDefault();
-      runAction('duplicate');
-    } else if (e.key === 'Escape') {
-      clearSelection();
     }
   });
 };

@@ -50,6 +50,7 @@ contextBridge.exposeInMainWorld('folio', {
   stat: (targetPath) => ipcRenderer.invoke('fs:stat', targetPath),
   info: (targetPath) => ipcRenderer.invoke('fs:info', targetPath),
   open: (targetPath) => ipcRenderer.invoke('fs:open', targetPath),
+  quickLook: (paths) => ipcRenderer.invoke('fs:quick-look', paths),
   reveal: (targetPath) => ipcRenderer.invoke('fs:reveal', targetPath),
   trash: (targetPath) => ipcRenderer.invoke('fs:trash', targetPath),
   mkdir: (dirPath) => ipcRenderer.invoke('fs:mkdir', dirPath),

@@ -54,6 +54,19 @@ test('video preview falls back to a valid mode and merges without dropping its m
   assert.deepEqual(merged.videoPreview, { enabled: false, mode: 'scrub' });
 });
 
+test('keyboard bindings keep valid overrides and null resets an action to defaults', () => {
+  const sanitized = sanitizeSettings({
+    keyboard: { bindings: { goUp: ['Mod+ArrowUp', 42], 'bad-name': ['Enter'], trash: 'Delete' } },
+  });
+  assert.deepEqual(sanitized.keyboard.bindings, { goUp: ['Mod+ArrowUp'] });
+
+  const withOverride = mergeSettings(sanitized, { keyboard: { bindings: { rename: ['F2'] } } });
+  assert.deepEqual(withOverride.keyboard.bindings, { goUp: ['Mod+ArrowUp'], rename: ['F2'] });
+
+  const reset = mergeSettings(withOverride, { keyboard: { bindings: { goUp: null } } });
+  assert.deepEqual(reset.keyboard.bindings, { rename: ['F2'] });
+});
+
 test('default view falls back to the first enabled mode and a valid thumbnail size', () => {
   const result = sanitizeSettings({
     views: { list: false, icons: true, thumbnails: true, gallery: true, columns: true },

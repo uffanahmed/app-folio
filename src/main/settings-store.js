@@ -40,6 +40,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   tabPath: false,
   // Quick video preview on thumbnail/icon views. mode: 'hover' (autoplay muted) or 'scrub' (pointer x seeks through the video).
   videoPreview: { enabled: false, mode: 'hover' },
+  // Keyboard shortcut overrides by action id; see the renderer's utils/shortcuts.js for defaults.
+  keyboard: { bindings: {} },
 });
 
 const pickBooleans = (source, defaults) =>
@@ -49,6 +51,17 @@ const pickBooleans = (source, defaults) =>
       typeof source?.[key] === 'boolean' ? source[key] : fallback,
     ]),
   );
+
+// Keyboard bindings are only stored when the user changes them; the renderer owns the defaults and validation.
+// Each action maps to a list of shortcut strings. An action left out (or set to null) uses its default.
+const sanitizeBindings = (raw) => {
+  if (!raw || typeof raw !== 'object') return {};
+  return Object.fromEntries(
+    Object.entries(raw)
+      .filter(([action, combos]) => /^[A-Za-z]+$/.test(action) && Array.isArray(combos))
+      .map(([action, combos]) => [action, combos.filter((combo) => typeof combo === 'string' && combo.length <= 40).slice(0, 10)]),
+  );
+};
 
 // Unknown keys are dropped and bad values fall back to defaults, so a hand-edited file can't break the app.
 function sanitizeSettings(raw = {}) {
@@ -93,6 +106,7 @@ function sanitizeSettings(raw = {}) {
       enabled: raw.videoPreview?.enabled === true,
       mode: VIDEO_PREVIEW_MODES.includes(raw.videoPreview?.mode) ? raw.videoPreview.mode : DEFAULT_SETTINGS.videoPreview.mode,
     },
+    keyboard: { bindings: sanitizeBindings(raw.keyboard?.bindings) },
   };
 }
 
@@ -107,6 +121,7 @@ function mergeSettings(current, patch = {}) {
     defaultSort: { ...current.defaultSort, ...patch.defaultSort },
     mediaFolders: { ...current.mediaFolders, ...patch.mediaFolders },
     videoPreview: { ...current.videoPreview, ...patch.videoPreview },
+    keyboard: { ...current.keyboard, ...patch.keyboard, bindings: { ...current.keyboard.bindings, ...patch.keyboard?.bindings } },
   });
 }
 

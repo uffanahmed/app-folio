@@ -32,6 +32,13 @@ export const openSelected = () => {
   if (state.selected.size === 1) activate(state.byPath.get([...state.selected][0]));
 };
 
+// Space opens the selection in the native macOS Quick Look window, like Finder.
+export const previewSelected = async () => {
+  if (!state.selected.size) return;
+  const error = await api.quickLook([...state.selected]);
+  if (error) setStatus(error, true);
+};
+
 export const newFolder = async () => {
   try {
     const created = await api.mkdir(state.path);

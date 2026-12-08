@@ -19,6 +19,7 @@
         <button class="nav-item" data-section="views"><span data-icon="icons"></span>Views</button>
         <button class="nav-item" data-section="toolbar"><span data-icon="toolbar"></span>Toolbar</button>
         <button class="nav-item" data-section="tabs"><span data-icon="tabs"></span>Tabs</button>
+        <button class="nav-item" data-section="keyboard"><span data-icon="keyboard"></span>Keyboard</button>
       </nav>
 
       <main class="settings-main">
@@ -182,6 +183,17 @@
             <input type="checkbox" class="switch" id="tab-path-toggle" />
           </label>
         </section>
+
+        <section class="panel" id="section-keyboard" hidden>
+          <h1>Keyboard</h1>
+          <p class="lead">Change the shortcuts used in the file list. Click a shortcut to remove it, or add a new one.</p>
+          <div class="shortcut-list" id="shortcut-list"></div>
+          <div class="shortcut-error" id="shortcut-error" role="alert" hidden></div>
+          <div class="shortcut-footer">
+            <button class="btn" id="btn-reset-shortcuts">Reset all shortcuts</button>
+          </div>
+        </section>
+
       </main>
     </div>
     <script type="module" src="js/settings/settings-page.js"></script>

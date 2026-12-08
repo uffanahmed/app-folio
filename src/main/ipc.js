@@ -1,5 +1,6 @@
 const path = require('node:path');
 const os = require('node:os');
+const { spawn } = require('node:child_process');
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const fileService = require('./file-service');
 const { runSearch } = require('./search-service');
@@ -10,6 +11,8 @@ const pkg = require('../../package.json');
 
 // Cut/copy state lives here because Electron's clipboard can't hold file references.
 let fileClipboard = null; // { mode: 'copy' | 'cut', paths: string[] }
+// The macOS Quick Look window process for the last Space press; replaced on each new preview.
+let quickLookProcess = null;
 
 // Running searches by "<webContentsId>:<searchId>", so a window can cancel its own search.
 const activeSearches = new Map();
@@ -47,6 +50,21 @@ function registerFileIpc() {
     const error = await shell.openPath(targetPath);
     if (!error) void places.rememberOpened(targetPath);
     return error;
+  });
+  // Runs macOS Quick Look in its own process; a native preview call inside Electron is not safe on macOS 26.
+  ipcMain.handle('fs:quick-look', (_event, paths) => {
+    if (process.platform !== 'darwin') return 'Quick Look is only available on macOS';
+    if (!Array.isArray(paths) || !paths.length || !paths.every((item) => typeof item === 'string')) {
+      throw new TypeError('Quick Look paths must be a non-empty array of file paths');
+    }
+    quickLookProcess?.kill();
+    const child = spawn('qlmanage', ['-p', ...paths], { stdio: 'ignore' });
+    quickLookProcess = child;
+    child.on('error', () => {});
+    child.on('exit', () => {
+      if (quickLookProcess === child) quickLookProcess = null;
+    });
+    return null;
   });
   ipcMain.handle('fs:reveal', (_event, targetPath) => shell.showItemInFolder(targetPath));
   ipcMain.handle('fs:trash', (_event, targetPath) => shell.trashItem(targetPath));

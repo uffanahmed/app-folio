@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const loadRenderer = async () => ({
   format: await import('../src/renderer/js/utils/format.js'),
   sort: await import('../src/renderer/js/utils/sort.js'),
+  shortcuts: await import('../src/renderer/js/utils/shortcuts.js'),
 });
 
 test('parentOf climbs one level and stops at root', async () => {
@@ -159,3 +160,23 @@ test('isMediaFolder needs at least 80% pictures or videos among files', async ()
   assert.equal(isMediaFolder([...media, file('x.txt'), file('y.txt')]), false);
   assert.equal(isMediaFolder([{ name: 'sub', isDirectory: true }]), false);
 });
+
+test('shortcut combos normalize, match physical keys and reject the wrong modifier', async () => {
+  const { normalizeCombo, comboFromEvent, matchesShortcut, formatCombo } = (await loadRenderer()).shortcuts;
+  const key = (code, mods = {}) => ({ code, key: code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
+
+  assert.equal(normalizeCombo('shift+mod+BracketRight'), 'Mod+Shift+BracketRight');
+  assert.equal(normalizeCombo('Mod+Nope'), null);
+
+  // Shift+[ is still matched by its physical key, not the produced character.
+  assert.equal(comboFromEvent(key('BracketLeft', { metaKey: true, shiftKey: true }), true), 'Mod+Shift+BracketLeft');
+  assert.equal(comboFromEvent(key('ShiftLeft', { shiftKey: true }), true), null);
+  assert.equal(comboFromEvent(key('KeyX', { ctrlKey: true }), true), null);
+  assert.equal(comboFromEvent(key('KeyX', { ctrlKey: true }), false), 'Mod+X');
+  assert.equal(comboFromEvent(key('NumpadEnter'), true), 'Enter');
+
+  assert.equal(matchesShortcut(key('Backspace'), ['Backspace'], true), true);
+  assert.equal(matchesShortcut(key('Backspace', { metaKey: true }), ['Backspace'], true), false);
+  assert.equal(formatCombo('Mod+Shift+BracketRight', true), '⌘⇧]');
+});
+
