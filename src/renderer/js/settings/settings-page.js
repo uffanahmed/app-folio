@@ -518,6 +518,7 @@ const render = () => {
   $('tabs-toggle').checked = settings.tabs;
   $('selection-checkbox-toggle').checked = settings.selectionCheckbox;
   $('folder-mosaic-toggle').checked = settings.folderMosaic;
+  $('tab-path-toggle').checked = settings.tabPath;
   void renderCacheSize();
 };
 
