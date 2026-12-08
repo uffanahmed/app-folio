@@ -84,7 +84,7 @@ ADD_HERE_ANIMATION_FOR_QUICK_VIDEO_SCRUB_PREVIEW
 ### Performance
 
 - Media thumbnails load lazily, and folder mosaics are cached for a short time to keep folders fast to open.
-- Generated image thumbnails, 10 video frames (from start to end) and folder mosaic composites are saved to a preview cache in the app data folder, so folders with many pictures and videos scroll smoothly. Stale previews are rebuilt automatically when a file changes.
+- Generated image thumbnails, 10 video frames (from start to end) and folder mosaic composites are saved to a preview cache in the app data folder, so folders with many pictures and videos scroll smoothly. Stale previews are rebuilt automatically when a file changes. While a preview is still being generated, a small spinner shows over its icon or mosaic cell; files are processed one at a time, so large folders fill in gradually.
 - Clear the cache from Settings → Performance. Pick a range (last 1 hour, 5 hours, 1 day, 1 week, or everything) and click Clear cache. Ranges remove the previews that were created within that time window.
 
 ## Screenshots and Demos

@@ -72,15 +72,37 @@ export const createPreview = (li, entry, { interactive = false } = {}) => {
   return media;
 };
 
+// The spinner appears only if generation outlasts a cache hit, so cached items never flicker.
+const SPINNER_DELAY_MS = 120;
+
+const startSpinner = (media) => {
+  let spinner = null;
+  const timer = setTimeout(() => {
+    spinner = document.createElement('span');
+    spinner.className = 'gen-spinner';
+    spinner.setAttribute('role', 'status');
+    spinner.setAttribute('aria-label', 'Generating preview');
+    media.after(spinner);
+  }, SPINNER_DELAY_MS);
+  return () => {
+    clearTimeout(timer);
+    spinner?.remove();
+  };
+};
+
 const showPreview = async (li, media, entry, { interactive }) => {
+  const stopSpinner = startSpinner(media);
   const preview = await loadPreviewMedia(entry);
   if (!preview) {
+    stopSpinner();
     // Images can still show the original file if its thumbnail could not be made; videos keep the glyph.
     if (mediaKind(entry) === 'image') media.src = mediaUrl(entry.path);
     else media.remove();
     return;
   }
 
+  media.addEventListener('load', stopSpinner, { once: true });
+  media.addEventListener('error', stopSpinner, { once: true });
   media.src = preview.poster;
   const { enabled, mode } = videoPreviewSettings();
   if (!interactive || !enabled || !preview.frames) return;
