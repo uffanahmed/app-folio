@@ -3,6 +3,7 @@ const os = require('node:os');
 const { spawn } = require('node:child_process');
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const fileService = require('./file-service');
+const { sampleFolderMedia } = require('./folder-mosaic');
 const { runSearch } = require('./search-service');
 const places = require('./places-service');
 const { buildContextMenu } = require('./menu');
@@ -44,6 +45,7 @@ function registerFileIpc() {
   ipcMain.handle('fs:home', () => app.getPath('home'));
   ipcMain.handle('fs:favorites', () => fileService.getFavorites());
   ipcMain.handle('fs:list', (_event, dirPath, options) => fileService.listDirectory(dirPath, options));
+  ipcMain.handle('fs:folder-mosaic', (_event, dirPath, options) => sampleFolderMedia(dirPath, options).catch(() => null));
   ipcMain.handle('fs:stat', (_event, targetPath) => fileService.statEntry(targetPath));
   ipcMain.handle('fs:info', (_event, targetPath) => fileService.getInfo(targetPath));
   ipcMain.handle('fs:open', async (_event, targetPath) => {

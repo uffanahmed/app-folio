@@ -1,19 +1,26 @@
 import { el } from '../dom.js';
 import { api } from '../api.js';
 import { state } from '../state.js';
-import { onItemClick, clearSelection, selectOnly } from '../selection.js';
+import { onItemClick, clearSelection, selectOnly, toggleSelection } from '../selection.js';
 import { activate } from '../actions.js';
 import { navigate } from '../navigation.js';
 import { openTab, listTabs } from '../ui/tabs.js';
 import { tabsEnabled } from '../settings.js';
+import { consumeMarqueeClick } from './marquee.js';
 
 const isPlainClick = (e) => !e.shiftKey && !e.metaKey && !e.ctrlKey;
 
 export const initListEvents = () => {
   el.list.addEventListener('click', (e) => {
+    // The click that ends a box selection must not clear or change the new selection.
+    if (consumeMarqueeClick()) return;
     const li = e.target.closest('li[data-path]');
     if (!li) {
       clearSelection();
+      return;
+    }
+    if (e.target.closest('.select-check')) {
+      toggleSelection(li.dataset.path);
       return;
     }
     const entry = state.byPath.get(li.dataset.path);
@@ -23,6 +30,7 @@ export const initListEvents = () => {
   });
 
   el.list.addEventListener('dblclick', (e) => {
+    if (e.target.closest('.select-check')) return;
     const li = e.target.closest('li[data-path]');
     if (li) activate(state.byPath.get(li.dataset.path));
   });

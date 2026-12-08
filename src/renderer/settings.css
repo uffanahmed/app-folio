@@ -831,3 +831,19 @@ h1 {
   justify-content: flex-end;
 }
 
+
+.sort-group-controls {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.sub-block h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.select-row.nested {
+  margin-left: 16px;
+}

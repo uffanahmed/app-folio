@@ -499,6 +499,8 @@ const render = () => {
   renderToolbar();
   renderShortcuts();
   $('tabs-toggle').checked = settings.tabs;
+  $('selection-checkbox-toggle').checked = settings.selectionCheckbox;
+  $('folder-mosaic-toggle').checked = settings.folderMosaic;
 };
 
 const showSection = (name) => {
@@ -531,6 +533,8 @@ const bind = () => {
   $('media-view').addEventListener('change', (e) => update({ mediaFolders: { view: e.target.value } }));
   $('tabs-toggle').addEventListener('change', (e) => update({ tabs: e.target.checked }));
   $('tab-path-toggle').addEventListener('change', (e) => update({ tabPath: e.target.checked }));
+  $('selection-checkbox-toggle').addEventListener('change', (e) => update({ selectionCheckbox: e.target.checked }));
+  $('folder-mosaic-toggle').addEventListener('change', (e) => update({ folderMosaic: e.target.checked }));
   $('video-preview-toggle').addEventListener('change', (e) => update({ videoPreview: { enabled: e.target.checked } }));
   document.querySelectorAll('[data-video-mode]').forEach((card) =>
     card.addEventListener('click', () => update({ videoPreview: { mode: card.dataset.videoMode } })),

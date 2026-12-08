@@ -180,3 +180,12 @@ test('shortcut combos normalize, match physical keys and reject the wrong modifi
   assert.equal(formatCombo('Mod+Shift+BracketRight', true), '⌘⇧]');
 });
 
+
+test('rectsIntersect ignores touching edges and catches overlap and containment', async () => {
+  const { rectsIntersect, normalizeRect } = await import('../src/renderer/js/utils/geometry.js');
+  const box = { left: 0, top: 0, right: 10, bottom: 10 };
+  assert.equal(rectsIntersect(box, { left: 10, top: 0, right: 20, bottom: 10 }), false);
+  assert.equal(rectsIntersect(box, { left: 5, top: 5, right: 15, bottom: 15 }), true);
+  assert.equal(rectsIntersect(box, { left: 2, top: 2, right: 4, bottom: 4 }), true);
+  assert.deepEqual(normalizeRect(10, 10, 0, 0), { left: 0, top: 0, right: 10, bottom: 10 });
+});

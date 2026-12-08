@@ -23,6 +23,10 @@ const DEFAULT_SETTINGS = Object.freeze({
   // Icon set id; null means "use the set marked isDefault".
   iconSet: null,
   views: { list: true, icons: true, thumbnails: true, gallery: true, columns: true },
+  // Shows checkboxes for multi-select in list, icon, and thumbnail views instead of requiring Cmd/Ctrl-click.
+  selectionCheckbox: false,
+  // Folders where at least 80% of files are media show a mosaic of their pictures and videos as the folder icon.
+  folderMosaic: false,
   toolbar: {
     search: true,
     hidden: true,
@@ -99,6 +103,8 @@ function sanitizeSettings(raw = {}) {
     },
     iconSet: typeof raw.iconSet === 'string' && raw.iconSet ? raw.iconSet : null,
     views,
+    selectionCheckbox: typeof raw.selectionCheckbox === 'boolean' ? raw.selectionCheckbox : DEFAULT_SETTINGS.selectionCheckbox,
+    folderMosaic: typeof raw.folderMosaic === 'boolean' ? raw.folderMosaic : DEFAULT_SETTINGS.folderMosaic,
     toolbar: pickBooleans(raw.toolbar, DEFAULT_SETTINGS.toolbar),
     tabs: typeof raw.tabs === 'boolean' ? raw.tabs : DEFAULT_SETTINGS.tabs,
     tabPath: typeof raw.tabPath === 'boolean' ? raw.tabPath : DEFAULT_SETTINGS.tabPath,

@@ -40,6 +40,23 @@ export const selectAll = () => {
   refreshSelection();
 };
 
+// Replaces the selection without moving the anchor. Used by drag-box selection.
+export const setSelection = (paths) => {
+  state.selected = new Set(paths);
+  refreshSelection();
+};
+
+// Checkbox click: adds or removes one item and leaves the rest of the selection alone.
+export const toggleSelection = (entryPath) => {
+  const next = new Set(state.selected);
+  if (next.has(entryPath)) next.delete(entryPath);
+  else next.add(entryPath);
+  state.selected = next;
+  state.anchor = entryPath;
+  state.cursor = entryPath;
+  refreshSelection();
+};
+
 // Click = single, Cmd/Ctrl = toggle, Shift = range from the last clicked item.
 export const onItemClick = (event, entryPath) => {
   if (event.shiftKey && state.anchor) {

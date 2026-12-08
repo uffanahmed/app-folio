@@ -128,12 +128,42 @@
                 <span class="toggle-desc">Remember the sort and group you chose per folder.</span>
               </button>
             </div>
-            <div class="default-view-controls">
-              <label class="select-row"><span><span class="toggle-title">Default sort by</span></span><select id="default-sort-key"></select></label>
-              <label class="select-row"><span><span class="toggle-title">Sort order</span></span><select id="default-sort-order"></select></label>
-              <label class="select-row"><span><span class="toggle-title">Default group by</span></span><select id="default-group-key"></select></label>
-              <label class="select-row"><span><span class="toggle-title">Group order</span></span><select id="default-group-order"></select></label>
+            <div class="sort-group-controls">
+              <div class="sub-block" id="sort-controls">
+                <h3>Sort</h3>
+                <div class="default-view-controls">
+                  <label class="select-row"><span><span class="toggle-title">Sort by</span></span><select id="default-sort-key"></select></label>
+                  <label class="select-row"><span><span class="toggle-title">Sort order</span></span><select id="default-sort-order"></select></label>
+                </div>
+              </div>
+              <div class="sub-block" id="group-controls">
+                <h3>Group</h3>
+                <div class="default-view-controls">
+                  <label class="select-row"><span><span class="toggle-title">Group by</span></span><select id="default-group-key"></select></label>
+                  <label class="select-row nested" id="default-group-order-row"><span><span class="toggle-title">Group order</span></span><select id="default-group-order"></select></label>
+                </div>
+              </div>
             </div>
+          </div>
+          <div class="setting-block">
+            <h2>Selection</h2>
+            <label class="toggle-row">
+              <span>
+                <span class="toggle-title">Selection using checkbox</span>
+                <span class="toggle-desc">Show a checkbox on each item in list, icon, and thumbnail views to select multiple items. When off, hold Cmd (or Ctrl) and click each item.</span>
+              </span>
+              <input type="checkbox" class="switch" id="selection-checkbox-toggle" />
+            </label>
+          </div>
+          <div class="setting-block">
+            <h2>Folder preview</h2>
+            <label class="toggle-row">
+              <span>
+                <span class="toggle-title">Show media mosaic for folders</span>
+                <span class="toggle-desc">When more than 80% of a folder's files are pictures or videos, its icon shows a few of them as a mosaic. This uses a little extra disk reads when folders are shown.</span>
+              </span>
+              <input type="checkbox" class="switch" id="folder-mosaic-toggle" />
+            </label>
           </div>
           <div class="setting-block">
             <label class="toggle-row">

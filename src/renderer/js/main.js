@@ -117,6 +117,7 @@ const init = async () => {
   initAddressBar();
   initKeyboard();
   initListEvents();
+  initMarquee();
   initFileDragDrop();
   initFavoriteReorder();
   initSortMenu();

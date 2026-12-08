@@ -47,6 +47,7 @@ contextBridge.exposeInMainWorld('folio', {
   ejectVolume: (mountPath) => ipcRenderer.invoke('places:eject', mountPath),
   onPlacesChanged: (callback) => subscribe('places:changed', callback),
   list: (dirPath, options) => ipcRenderer.invoke('fs:list', dirPath, options),
+  folderMosaic: (dirPath, options) => ipcRenderer.invoke('fs:folder-mosaic', dirPath, options),
   stat: (targetPath) => ipcRenderer.invoke('fs:stat', targetPath),
   info: (targetPath) => ipcRenderer.invoke('fs:info', targetPath),
   open: (targetPath) => ipcRenderer.invoke('fs:open', targetPath),

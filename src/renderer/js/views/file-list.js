@@ -7,6 +7,7 @@ import { updateStatusBar } from '../ui/status.js';
 import { svg } from '../ui/icons.js';
 import { emit } from '../events/bus.js';
 import { createGlyph, createPreview } from './previews.js';
+import { applyFolderMosaic } from './folder-mosaic.js';
 import { VIEW_MODES } from '../config.js';
 
 const createName = (entry) => {
@@ -23,6 +24,22 @@ const withPreview = (li, entry, glyph, options) => {
 
 // Quick video preview only applies to the icon and thumbnail views (gallery keeps static previews).
 const QUICK_PREVIEW_MODES = ['icons', 'thumbnails'];
+
+// Views that show a selection checkbox when the setting is on. Columns and gallery keep Cmd/Ctrl-click.
+const CHECKBOX_MODES = ['list', 'icons', 'thumbnails'];
+
+const addCheckbox = (li, mode) => {
+  const box = document.createElement('span');
+  box.className = 'select-check';
+  box.setAttribute('role', 'checkbox');
+  box.setAttribute('aria-checked', 'false');
+  // List rows keep the checkbox in the name cell so the column grid stays aligned.
+  if (mode === 'list') li.querySelector('.name-cell').prepend(box);
+  else {
+    li.classList.add('has-checkbox');
+    li.prepend(box);
+  }
+};
 
 const LAYOUTS = {
   list: (li, entry) => {
@@ -67,6 +84,8 @@ export const createItem = (entry, mode = state.viewMode) => {
   li.title = entry.name;
   li.draggable = true;
   (LAYOUTS[mode] ?? LAYOUTS.tile)(li, entry, mode);
+  if (state.settings?.selectionCheckbox && CHECKBOX_MODES.includes(mode)) addCheckbox(li, mode);
+  if (entry.isDirectory && state.settings?.folderMosaic) applyFolderMosaic(li, entry);
   return li;
 };
 
@@ -120,7 +139,9 @@ const emptyMessage = () => {
 
 export const updateSelectionClasses = () => {
   el.list.querySelectorAll('li[data-path]').forEach((li) => {
-    li.classList.toggle('selected', state.selected.has(li.dataset.path));
+    const selected = state.selected.has(li.dataset.path);
+    li.classList.toggle('selected', selected);
+    li.querySelector('.select-check')?.setAttribute('aria-checked', String(selected));
   });
 };
 

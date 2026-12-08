@@ -136,3 +136,9 @@ test('bundled icon-sets manifest loads with every referenced file present', asyn
   assert.equal(sets.filter((s) => s.isDefault).length, 1);
   sets.forEach((s) => assert.deepEqual(s.missing, [], `${s.label} has missing icons`));
 });
+
+test('sanitizeSettings keeps selection and folder mosaic flags boolean', () => {
+  const result = sanitizeSettings({ selectionCheckbox: 'yes', folderMosaic: true });
+  assert.equal(result.selectionCheckbox, false);
+  assert.equal(result.folderMosaic, true);
+});

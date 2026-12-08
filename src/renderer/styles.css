@@ -2316,3 +2316,102 @@ html.resizing-column * {
   color: var(--muted);
   font-size: 12px;
 }
+
+/* Drag-box selection */
+.file-list {
+  position: relative;
+}
+
+.marquee {
+  position: absolute;
+  pointer-events: none;
+  z-index: 5;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-radius: 3px;
+}
+
+/* Selection checkboxes (setting: selectionCheckbox) */
+.select-check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--muted);
+  border-radius: 4px;
+  background: var(--surface, transparent);
+  position: relative;
+  cursor: default;
+}
+
+.select-check[aria-checked='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.select-check[aria-checked='true']::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.file-list li.has-checkbox {
+  position: relative;
+}
+
+.file-list li.has-checkbox > .select-check {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+}
+
+/* Folder mosaic (setting: folderMosaic) */
+.folder-mosaic {
+  --mosaic-size: 48px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  flex: none;
+  width: var(--mosaic-size);
+  height: var(--mosaic-size);
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--hover);
+}
+
+.folder-mosaic.cells-1 {
+  grid-template-columns: 1fr;
+}
+
+.folder-mosaic.cells-3 .mosaic-cell:first-child {
+  grid-row: span 2;
+}
+
+.view-list .folder-mosaic {
+  --mosaic-size: 22px;
+}
+
+.view-thumbnails .folder-mosaic {
+  --mosaic-size: 100%;
+}
+
+.mosaic-cell {
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.mosaic-cell .preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
