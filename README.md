@@ -232,7 +232,9 @@ Folio was designed and built by Uffan Ahmed. If Folio helps you, a star on GitHu
 
 ## License
 
-Folio is open-source software released under the **MIT License**. Anyone may use, copy, modify, merge, publish, distribute, sublicense, or clone it, for personal or commercial purposes, without asking the author for approval. The only requirement is to keep the copyright notice and license text in copies or substantial portions of the software. See [LICENSE](LICENSE) for the full text.
+Folio is released under the **PolyForm Noncommercial License 1.0.0**. Anyone may use, copy, modify, clone, and share it without asking the author for approval, for any noncommercial purpose (personal, hobby, research, educational, charitable, or government use). Selling Folio or using it commercially is not permitted. Keep the required notice and license text in copies. See [LICENSE](LICENSE) for the full text.
+
+Copyright (c) 2026 Uffan Ahmed (uffan.ahmed@gmail.com, [www.uffanahmed.com](https://www.uffanahmed.com)).
 
 Copyright (c) 2026 Uffan Ahmed
 
