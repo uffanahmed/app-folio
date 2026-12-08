@@ -86,7 +86,18 @@ export const createItem = (entry, mode = state.viewMode) => {
   (LAYOUTS[mode] ?? LAYOUTS.tile)(li, entry, mode);
   if (state.settings?.selectionCheckbox && CHECKBOX_MODES.includes(mode)) addCheckbox(li, mode);
   if (entry.isDirectory && state.settings?.folderMosaic) applyFolderMosaic(li, entry);
+  if (entry.name.startsWith('.')) applyHiddenStyle(li, state.settings?.hiddenStyle);
   return li;
+};
+
+// Dotfiles are only listed when "Show hidden files" is on, so this only changes how they look.
+const applyHiddenStyle = (li, style = 'transparent') => {
+  li.classList.add('hidden-entry', `hidden-${style}`);
+  if (style !== 'eye') return;
+  const badge = document.createElement('span');
+  badge.className = 'hidden-badge';
+  badge.innerHTML = svg('eye');
+  li.append(badge);
 };
 
 const createGroupHeading = (label) => {

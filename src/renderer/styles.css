@@ -366,6 +366,39 @@ button:disabled {
   background: var(--selected);
 }
 
+/* Hidden files: the style comes from the hiddenStyle setting. */
+.file-list li.hidden-transparent {
+  opacity: 0.45;
+}
+
+.file-list li.hidden-solid .name {
+  color: var(--muted);
+}
+
+.file-list li.hidden-eye {
+  position: relative;
+}
+
+.file-list .hidden-badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.file-list .hidden-badge .icon {
+  width: 11px;
+  height: 11px;
+}
+
 .file-list .meta {
   color: var(--muted);
   font-variant-numeric: tabular-nums;

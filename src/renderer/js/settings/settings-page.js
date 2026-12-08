@@ -489,6 +489,14 @@ const renderVideoPreview = () => {
   });
 };
 
+const renderHiddenStyle = () => {
+  $('hidden-style-cards').querySelectorAll('[data-hidden-style]').forEach((card) => {
+    const active = card.dataset.hiddenStyle === settings.hiddenStyle;
+    card.classList.toggle('active', active);
+    card.setAttribute('aria-checked', String(active));
+  });
+};
+
 const formatBytes = (bytes) => {
   if (bytes < 1024) return `${bytes} B`;
   const units = ['KB', 'MB', 'GB'];
@@ -511,7 +519,8 @@ const render = () => {
   renderIconSets();
   renderViews();
   renderVideoPreview();
-  renderSorting();
+  renderHiddenStyle();
+
   renderMediaFolders();
   renderToolbar();
   renderShortcuts();
@@ -557,6 +566,9 @@ const bind = () => {
   $('video-preview-toggle').addEventListener('change', (e) => update({ videoPreview: { enabled: e.target.checked } }));
   document.querySelectorAll('[data-video-mode]').forEach((card) =>
     card.addEventListener('click', () => update({ videoPreview: { mode: card.dataset.videoMode } })),
+  );
+  document.querySelectorAll('[data-hidden-style]').forEach((card) =>
+    card.addEventListener('click', () => update({ hiddenStyle: card.dataset.hiddenStyle })),
   );
   $('btn-open-icon-folder').addEventListener('click', () => api.openIconSetsFolder());
   $('btn-reload-icons').addEventListener('click', async () => {

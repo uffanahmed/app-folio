@@ -10,6 +10,7 @@ const FOLDER_VIEW_BEHAVIORS = ['default', 'last'];
 const SORT_KEYS = ['name', 'createdMs', 'modifiedMs', 'size'];
 const VIDEO_PREVIEW_MODES = ['hover', 'scrub'];
 const GROUP_KEYS = ['none', 'type', 'size', 'created', 'modified'];
+const HIDDEN_STYLES = ['transparent', 'solid', 'eye'];
 
 const DEFAULT_SETTINGS = Object.freeze({
   theme: 'system',
@@ -27,6 +28,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   selectionCheckbox: false,
   // Folders where at least 80% of files are media show a mosaic of their pictures and videos as the folder icon.
   folderMosaic: false,
+  // How dotfiles look when they are shown: faded ('transparent'), full-strength but muted ('solid'), or with an eye badge ('eye').
+  hiddenStyle: 'transparent',
   toolbar: {
     search: true,
     hidden: true,
@@ -105,6 +108,7 @@ function sanitizeSettings(raw = {}) {
     views,
     selectionCheckbox: typeof raw.selectionCheckbox === 'boolean' ? raw.selectionCheckbox : DEFAULT_SETTINGS.selectionCheckbox,
     folderMosaic: typeof raw.folderMosaic === 'boolean' ? raw.folderMosaic : DEFAULT_SETTINGS.folderMosaic,
+    hiddenStyle: HIDDEN_STYLES.includes(raw.hiddenStyle) ? raw.hiddenStyle : DEFAULT_SETTINGS.hiddenStyle,
     toolbar: pickBooleans(raw.toolbar, DEFAULT_SETTINGS.toolbar),
     tabs: typeof raw.tabs === 'boolean' ? raw.tabs : DEFAULT_SETTINGS.tabs,
     tabPath: typeof raw.tabPath === 'boolean' ? raw.tabPath : DEFAULT_SETTINGS.tabPath,

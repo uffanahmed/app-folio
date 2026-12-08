@@ -149,7 +149,7 @@ Open Settings from the app menu. The main sections are:
 | --- | --- |
 | Appearance | Color scheme and density |
 | Icons | Icon set |
-| Views | Toolbar views, default and last used view, sorting and grouping, media folders, selection checkboxes, folder mosaic, quick video preview |
+| Views | Toolbar views, default and last used view, sorting and grouping, media folders, selection checkboxes, folder mosaic, hidden file style, quick video preview |
 | Toolbar | Header buttons |
 | Tabs | Tab bar and tab path display |
 | Performance | Preview cache size, clear by range (1 hour to everything) |

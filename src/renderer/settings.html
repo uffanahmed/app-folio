@@ -167,6 +167,24 @@
             </label>
           </div>
           <div class="setting-block">
+            <h2>Hidden files</h2>
+            <p class="hint">Hidden files appear only when "Show hidden files" is on. Choose how they look.</p>
+            <div class="choice-cards" id="hidden-style-cards" role="radiogroup" aria-label="Hidden file style">
+              <button type="button" class="choice-card" data-hidden-style="transparent" role="radio">
+                <span class="toggle-title">Transparent</span>
+                <span class="toggle-desc">Faded so they recede behind normal files.</span>
+              </button>
+              <button type="button" class="choice-card" data-hidden-style="solid" role="radio">
+                <span class="toggle-title">Non-transparent</span>
+                <span class="toggle-desc">Full strength with a muted name.</span>
+              </button>
+              <button type="button" class="choice-card" data-hidden-style="eye" role="radio">
+                <span class="toggle-title">Eye badge</span>
+                <span class="toggle-desc">Normal look with a small eye icon in the corner.</span>
+              </button>
+            </div>
+          </div>
+          <div class="setting-block">
             <label class="toggle-row">
               <span>
                 <span class="toggle-title">Quick video preview</span>
