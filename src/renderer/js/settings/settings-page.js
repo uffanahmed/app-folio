@@ -520,7 +520,7 @@ const render = () => {
   renderViews();
   renderVideoPreview();
   renderHiddenStyle();
-
+  renderSorting();
   renderMediaFolders();
   renderToolbar();
   renderShortcuts();
