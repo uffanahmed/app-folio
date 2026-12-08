@@ -9,7 +9,8 @@ const MEDIA_SCHEME = 'media';
 
 const mediaPrivileges = {
   scheme: MEDIA_SCHEME,
-  privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
+  // corsEnabled lets canvas-based preview generation read media without tainting the canvas.
+  privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true },
 };
 
 const parseRange = (header, size) => {
