@@ -5,8 +5,8 @@ const crypto = require('node:crypto');
 // Generated previews are JPEG files named "<key>-<slot>.jpg".
 // The key hashes path, size and mtime, so editing a file produces a new key and the old entry is simply unused.
 const KEY_PATTERN = /^[a-f0-9]{40}$/;
-const SLOT_PATTERN = /^(thumb|mosaic|frame-[0-9])$/;
-const ENTRY_PATTERN = /^([a-f0-9]{40})-(thumb|mosaic|frame-[0-9])\.jpg$/;
+const SLOT_PATTERN = /^(thumb|mosaic|mosaic-hidden|frame-[0-9])$/;
+const ENTRY_PATTERN = /^([a-f0-9]{40})-(thumb|mosaic|mosaic-hidden|frame-[0-9])\.jpg$/;
 const MAX_BYTES = 8 * 1024 * 1024;
 
 const keyFor = (filePath, stats) =>
@@ -30,7 +30,7 @@ function createPreviewCache(dir) {
       if (typeof filePath !== 'string' || !path.isAbsolute(filePath)) return;
       try {
         const stats = await fs.stat(filePath);
-        if (!stats.isFile()) return;
+        if (!stats.isFile() && !stats.isDirectory()) return;
         const key = keyFor(filePath, stats);
         result[filePath] = { key, slots: slotsByKey.get(key) ?? {} };
       } catch {

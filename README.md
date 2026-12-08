@@ -37,7 +37,7 @@ ADD_HERE_ANIMATION_FOR_QUICK_VIDEO_SCRUB_PREVIEW
 ### Quick Preview and Quick Look
 
 - **Quick video preview** with two modes:
-  - **Play on hover**: videos play without sound when the pointer is over the thumbnail.
+  - **Play on hover**: the 10 cached frames play one after another while the pointer is over the thumbnail, without sound.
   - **Scrub with pointer**: move the pointer left to right over a thumbnail to step through the video from 0% to 100%. A vertical scrub line shows the current position.
 - **Quick Look** with the Space key for previewing files with the native macOS previewer.
 - Video previews are off by default and flagged in Settings because they use more CPU while active.
@@ -84,8 +84,8 @@ ADD_HERE_ANIMATION_FOR_QUICK_VIDEO_SCRUB_PREVIEW
 ### Performance
 
 - Media thumbnails load lazily, and folder mosaics are cached for a short time to keep folders fast to open.
-- Generated image thumbnails and 10 video frames (from start to end) are saved to a preview cache in the app data folder, so folders with many pictures and videos scroll smoothly. Stale previews are rebuilt automatically when a file changes.
-- Clear the cache from Settings → Performance. Previews are rebuilt as you browse.
+- Generated image thumbnails, 10 video frames (from start to end) and folder mosaic composites are saved to a preview cache in the app data folder, so folders with many pictures and videos scroll smoothly. Stale previews are rebuilt automatically when a file changes.
+- Clear the cache from Settings → Performance. Pick a range (last 1 hour, 5 hours, 1 day, 1 week, or everything) and click Clear cache. Ranges remove the previews that were created within that time window.
 
 ## Screenshots and Demos
 
@@ -152,7 +152,7 @@ Open Settings from the app menu. The main sections are:
 | Views | Toolbar views, default and last used view, sorting and grouping, media folders, selection checkboxes, folder mosaic, quick video preview |
 | Toolbar | Header buttons |
 | Tabs | Tab bar and tab path display |
-| Performance | Preview cache size and Clear cache |
+| Performance | Preview cache size, clear by range (1 hour to everything) |
 | Keyboard | Rebind keyboard shortcuts |
 
 ## Keyboard Shortcuts

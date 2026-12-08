@@ -4,7 +4,7 @@ import { mediaUrl, mediaKind } from './media.js';
 // Long edge of cached thumbnails. Large enough to stay sharp on Retina thumbnail sizes.
 export const THUMB_EDGE = 384;
 export const FRAME_COUNT = 10;
-const JPEG_QUALITY = 0.82;
+export const JPEG_QUALITY = 0.82;
 // Two jobs at a time keeps decoding from starving scrolling and the UI thread.
 const CONCURRENCY = 2;
 const LOOKUP_DELAY_MS = 16;

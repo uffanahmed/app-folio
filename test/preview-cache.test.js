@@ -74,6 +74,21 @@ test('clear with an age window removes only entries written within it', async ()
   }
 });
 
+test('folders get a key so their mosaic composite can be stored and found', async () => {
+  const { root, file, cache } = await setup();
+  try {
+    const folder = path.dirname(file);
+    const { key } = (await cache.lookup([folder]))[folder];
+    await cache.store(key, 'mosaic-hidden', Buffer.from('composite'));
+
+    const found = (await cache.lookup([folder]))[folder];
+    assert.equal(found.key, key);
+    assert.deepEqual(Object.keys(found.slots), ['mosaic-hidden']);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
 test('store rejects malformed keys, unknown slots and empty data', async () => {
   const { root, file, cache } = await setup();
   try {
