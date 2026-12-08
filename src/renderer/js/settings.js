@@ -12,6 +12,10 @@ export const isToolEnabled = (tool) => state.settings?.toolbar?.[tool] === true;
 
 export const tabsEnabled = () => state.settings?.tabs === true;
 
+export const tabPathEnabled = () => state.settings?.tabPath === true;
+
+export const videoPreviewSettings = () => state.settings?.videoPreview ?? { enabled: false, mode: 'hover' };
+
 const resolveIconSets = () => {
   state.activeIconSet = pickIconSet(state.iconSets, state.settings?.iconSet);
   state.defaultIconSet = state.iconSets.find((set) => set.isDefault) ?? null;

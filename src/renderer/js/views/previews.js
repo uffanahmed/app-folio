@@ -1,4 +1,5 @@
 import { state } from '../state.js';
+import { videoPreviewSettings } from '../settings.js';
 import { mediaKind, mediaUrl } from '../utils/media.js';
 import { resolveIconPath } from '../utils/icon-resolver.js';
 
@@ -36,7 +37,7 @@ export const createGlyph = (entry) => {
   return img;
 };
 
-export const createPreview = (li, entry) => {
+export const createPreview = (li, entry, { interactive = false } = {}) => {
   const kind = mediaKind(entry);
   if (kind !== 'image' && kind !== 'video') return null;
 
@@ -52,6 +53,7 @@ export const createPreview = (li, entry) => {
     media.addEventListener('loadeddata', markLoaded, { once: true });
     media.addEventListener('error', removeOnFailure, { once: true });
     media.src = `${mediaUrl(entry.path)}#t=0.1`;
+    if (interactive) attachQuickVideoPreview(li, media);
   } else {
     media.alt = '';
     media.loading = 'lazy';
@@ -61,3 +63,45 @@ export const createPreview = (li, entry) => {
   }
   return media;
 };
+
+const THUMBNAIL_TIME = 0.1;
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+// Hover mode plays muted while the pointer is over the item; scrub mode seeks to the pointer's horizontal position.
+function attachQuickVideoPreview(li, media) {
+  const { enabled, mode } = videoPreviewSettings();
+  if (!enabled) return;
+
+  if (mode === 'hover') {
+    li.addEventListener('pointerenter', () => {
+      media.play().catch(() => {});
+    });
+    li.addEventListener('pointerleave', () => {
+      media.pause();
+      media.currentTime = THUMBNAIL_TIME;
+    });
+    return;
+  }
+
+  let ratio = 0;
+  let frame = null;
+  const seek = () => {
+    frame = null;
+    const { duration } = media;
+    if (!Number.isFinite(duration) || duration <= 0) return;
+    media.currentTime = clamp(ratio * duration, 0, Math.max(0, duration - 0.05));
+  };
+  li.addEventListener('pointermove', (event) => {
+    const { left, width } = media.getBoundingClientRect();
+    if (width <= 0) return;
+    ratio = clamp((event.clientX - left) / width, 0, 1);
+    // One seek per animation frame keeps fast pointer movement from queuing decodes.
+    if (frame === null) frame = requestAnimationFrame(seek);
+  });
+  li.addEventListener('pointerleave', () => {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    media.currentTime = THUMBNAIL_TIME;
+  });
+}
+

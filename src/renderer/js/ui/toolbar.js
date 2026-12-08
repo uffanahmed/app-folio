@@ -12,6 +12,7 @@ export const updateSelectionTools = () => {
   const hasSelection = state.selected.size > 0;
   el.copyButton.disabled = !hasSelection;
   el.cutButton.disabled = !hasSelection;
+  el.duplicateButton.disabled = !hasSelection;
   el.trashButton.disabled = !hasSelection;
 };
 

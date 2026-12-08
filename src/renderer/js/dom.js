@@ -22,6 +22,7 @@ export const el = {
   toolButtons: document.querySelectorAll('[data-tool]'),
   copyButton: document.getElementById('btn-copy'),
   cutButton: document.getElementById('btn-cut'),
+  duplicateButton: document.getElementById('btn-duplicate'),
   trashButton: document.getElementById('btn-trash'),
   revealButton: document.getElementById('btn-reveal'),
   infoButton: document.getElementById('btn-info'),

@@ -134,6 +134,28 @@
               <label class="select-row"><span><span class="toggle-title">Group order</span></span><select id="default-group-order"></select></label>
             </div>
           </div>
+          <div class="setting-block">
+            <label class="toggle-row">
+              <span>
+                <span class="toggle-title">Quick video preview</span>
+                <span class="toggle-desc">Preview videos from the icon and thumbnail views without opening them.</span>
+              </span>
+              <input type="checkbox" class="switch" id="video-preview-toggle" />
+            </label>
+            <div class="video-preview-modes" id="video-preview-modes" role="radiogroup" aria-label="Quick video preview mode">
+              <button type="button" class="choice-card" data-video-mode="hover" role="radio">
+                <span class="toggle-title">Play on hover</span>
+                <span class="toggle-desc">Starts the video without sound when the pointer is over its thumbnail.</span>
+              </button>
+              <button type="button" class="choice-card" data-video-mode="scrub" role="radio">
+                <span class="toggle-title">Scrub with pointer</span>
+                <span class="toggle-desc">Move the pointer left to right over the thumbnail to step through the video from start to end.</span>
+              </button>
+            </div>
+            <p class="attention-note" id="video-preview-attention">
+              <strong>Uses more system resources.</strong> Scrubbing decodes a new frame on every pointer move, and hover playback decodes video continuously while the pointer is over it. Large or high-resolution videos can noticeably increase CPU and battery use.
+            </p>
+          </div>
         </section>
 
         <section class="panel" id="section-toolbar" hidden>
@@ -151,6 +173,13 @@
               <span class="toggle-desc">Adds a tab bar, “Open in New Tab” in context menus, ⌘T / ⌘W and ⌃Tab shortcuts. Middle-click a folder to open it in a new tab.</span>
             </span>
             <input type="checkbox" class="switch" id="tabs-toggle" />
+          </label>
+          <label class="toggle-row">
+            <span>
+              <span class="toggle-title">Show path in tabs</span>
+              <span class="toggle-desc">Shows the folder path in small text under each tab name. Long paths are cut at the start, for example “…med/Downloads”.</span>
+            </span>
+            <input type="checkbox" class="switch" id="tab-path-toggle" />
           </label>
         </section>
       </main>

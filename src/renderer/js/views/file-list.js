@@ -16,10 +16,13 @@ const createName = (entry) => {
   return name;
 };
 
-const withPreview = (li, entry, glyph) => {
-  const preview = createPreview(li, entry);
+const withPreview = (li, entry, glyph, options) => {
+  const preview = createPreview(li, entry, options);
   return preview ? [glyph, preview] : [glyph];
 };
+
+// Quick video preview only applies to the icon and thumbnail views (gallery keeps static previews).
+const QUICK_PREVIEW_MODES = ['icons', 'thumbnails'];
 
 const LAYOUTS = {
   list: (li, entry) => {
@@ -49,10 +52,11 @@ const LAYOUTS = {
     }
   },
 
-  tile: (li, entry) => {
+  tile: (li, entry, mode) => {
     const frame = document.createElement('div');
     frame.className = 'tile-frame';
-    frame.append(...withPreview(li, entry, createGlyph(entry)));
+    const interactive = QUICK_PREVIEW_MODES.includes(mode);
+    frame.append(...withPreview(li, entry, createGlyph(entry), { interactive }));
     li.append(frame, createName(entry));
   },
 };
@@ -62,7 +66,7 @@ export const createItem = (entry, mode = state.viewMode) => {
   li.dataset.path = entry.path;
   li.title = entry.name;
   li.draggable = true;
-  (LAYOUTS[mode] ?? LAYOUTS.tile)(li, entry);
+  (LAYOUTS[mode] ?? LAYOUTS.tile)(li, entry, mode);
   return li;
 };
 

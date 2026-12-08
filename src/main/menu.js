@@ -210,6 +210,22 @@ function buildContextMenu(sender, payload, { hasClipboard, tabsEnabled }) {
 
   items.push({ label: 'Paste', enabled: hasClipboard, click: send('paste') });
 
+  // Tabs are the only destinations offered, so the submenus need at least two of them.
+  const tabs = payload.tabs ?? [];
+  if (hasSelection && tabs.length > 1) {
+    const tabSubmenu = (action) =>
+      tabs.map((tab) => ({
+        label: tab.label,
+        enabled: !tab.active,
+        click: () => sender.send('context:action', { ...payload, action, tabId: tab.id }),
+      }));
+    items.push(
+      { type: 'separator' },
+      { label: 'Move to', submenu: tabSubmenu('moveToTab') },
+      { label: 'Copy to', submenu: tabSubmenu('copyToTab') },
+    );
+  }
+
   if (hasSelection) {
     items.push(
       { type: 'separator' },

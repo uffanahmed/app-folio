@@ -8,6 +8,7 @@ const VIEW_MODES = ['list', 'icons', 'thumbnails', 'gallery', 'columns'];
 const THUMB_SIZES = [64, 96, 128, 192, 256];
 const FOLDER_VIEW_BEHAVIORS = ['default', 'last'];
 const SORT_KEYS = ['name', 'createdMs', 'modifiedMs', 'size'];
+const VIDEO_PREVIEW_MODES = ['hover', 'scrub'];
 const GROUP_KEYS = ['none', 'type', 'size', 'created', 'modified'];
 
 const DEFAULT_SETTINGS = Object.freeze({
@@ -29,11 +30,16 @@ const DEFAULT_SETTINGS = Object.freeze({
     refresh: true,
     copy: false,
     cut: false,
+    duplicate: false,
     trash: false,
     reveal: false,
     info: false,
   },
   tabs: false,
+  // Shows the folder path under each tab name.
+  tabPath: false,
+  // Quick video preview on thumbnail/icon views. mode: 'hover' (autoplay muted) or 'scrub' (pointer x seeks through the video).
+  videoPreview: { enabled: false, mode: 'hover' },
 });
 
 const pickBooleans = (source, defaults) =>
@@ -82,6 +88,11 @@ function sanitizeSettings(raw = {}) {
     views,
     toolbar: pickBooleans(raw.toolbar, DEFAULT_SETTINGS.toolbar),
     tabs: typeof raw.tabs === 'boolean' ? raw.tabs : DEFAULT_SETTINGS.tabs,
+    tabPath: typeof raw.tabPath === 'boolean' ? raw.tabPath : DEFAULT_SETTINGS.tabPath,
+    videoPreview: {
+      enabled: raw.videoPreview?.enabled === true,
+      mode: VIDEO_PREVIEW_MODES.includes(raw.videoPreview?.mode) ? raw.videoPreview.mode : DEFAULT_SETTINGS.videoPreview.mode,
+    },
   };
 }
 
@@ -95,6 +106,7 @@ function mergeSettings(current, patch = {}) {
     defaultView: { ...current.defaultView, ...patch.defaultView },
     defaultSort: { ...current.defaultSort, ...patch.defaultSort },
     mediaFolders: { ...current.mediaFolders, ...patch.mediaFolders },
+    videoPreview: { ...current.videoPreview, ...patch.videoPreview },
   });
 }
 

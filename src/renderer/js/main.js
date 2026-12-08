@@ -42,6 +42,7 @@ const bindToolbar = () => {
   el.hidden.addEventListener('click', toggleHidden);
   el.copyButton.addEventListener('click', () => runAction('copy'));
   el.cutButton.addEventListener('click', () => runAction('cut'));
+  el.duplicateButton.addEventListener('click', () => runAction('duplicate'));
   el.trashButton.addEventListener('click', () => runAction('trash'));
   el.revealButton.addEventListener('click', () => runAction('reveal'));
   el.viewButtons.forEach((btn) => btn.addEventListener('click', () => setViewMode(btn.dataset.view)));
@@ -49,9 +50,9 @@ const bindToolbar = () => {
 };
 
 const onContextAction = (payload) => {
-  const { action, source, paths, pasteTarget, openInTabPath } = payload;
+  const { action, source, paths, pasteTarget, openInTabPath, tabId } = payload;
   if (source === 'sidebar') return handleSidebarContextAction(payload);
-  return runAction(action, { paths, pasteTarget, openInTabPath });
+  return runAction(action, { paths, pasteTarget, openInTabPath, tabId });
 };
 
 const bindMenu = () => {

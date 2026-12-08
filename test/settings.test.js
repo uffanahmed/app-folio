@@ -46,6 +46,14 @@ test('mergeSettings patches nested groups without losing siblings', () => {
   assert.equal(mergeSettings(merged, { defaultView: { thumbSize: 64 } }).defaultView.mode, 'thumbnails');
 });
 
+test('video preview falls back to a valid mode and merges without dropping its mode', () => {
+  assert.equal(sanitizeSettings({ videoPreview: { enabled: true, mode: 'loud' } }).videoPreview.mode, 'hover');
+  const merged = mergeSettings(sanitizeSettings({ videoPreview: { enabled: true, mode: 'scrub' } }), {
+    videoPreview: { enabled: false },
+  });
+  assert.deepEqual(merged.videoPreview, { enabled: false, mode: 'scrub' });
+});
+
 test('default view falls back to the first enabled mode and a valid thumbnail size', () => {
   const result = sanitizeSettings({
     views: { list: false, icons: true, thumbnails: true, gallery: true, columns: true },

@@ -1,7 +1,7 @@
 import { el } from '../dom.js';
 import { state } from '../state.js';
 import { load } from '../navigation.js';
-import { tabsEnabled } from '../settings.js';
+import { tabsEnabled, tabPathEnabled } from '../settings.js';
 import { leaveSearchResults } from '../utils/search-state.js';
 import { resolveDefaultView } from '../utils/default-view.js';
 import { svg } from './icons.js';
@@ -69,6 +69,12 @@ export const getTabPath = (id) => {
   return id === activeId ? state.path : tab?.path ?? null;
 };
 
+export const listTabs = () =>
+  tabs.map((tab) => {
+    const path = getTabPath(tab.id);
+    return { id: tab.id, label: titleFor(path), path, active: tab.id === activeId };
+  });
+
 // Opens next to the current tab, like Chrome.
 export const openTab = (dirPath) => {
   ensureActiveTab();
@@ -125,6 +131,7 @@ export const setTabsEnabled = (enabled) => {
 };
 
 const titleFor = (dirPath) => dirPath.split('/').pop() || '/';
+export const tabLabel = titleFor;
 
 const createTabNode = (tab) => {
   const isActive = tab.id === activeId;
@@ -147,13 +154,28 @@ const createTabNode = (tab) => {
   title.className = 'tab-title';
   title.textContent = titleFor(tabPath);
 
+  const text = document.createElement('span');
+  text.className = 'tab-text';
+  text.append(title);
+
+  if (tabPathEnabled()) {
+    node.classList.add('with-path');
+    const pathLine = document.createElement('span');
+    pathLine.className = 'tab-path';
+    // The inner span is isolated LTR so slashes keep their order; the RTL outer box makes the overflow ellipsis appear at the start.
+    const pathText = document.createElement('span');
+    pathText.textContent = tabPath;
+    pathLine.append(pathText);
+    text.append(pathLine);
+  }
+
   const close = document.createElement('button');
   close.className = 'tab-close';
   close.title = 'Close tab (⌘W)';
   close.setAttribute('aria-label', `Close ${titleFor(tabPath)}`);
   close.innerHTML = svg('close');
 
-  node.append(icon, title, close);
+  node.append(icon, text, close);
   return node;
 };
 

@@ -730,6 +730,37 @@ button:disabled {
   font-size: 12.5px;
 }
 
+.tab-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tab-text .tab-title {
+  flex: none;
+}
+
+.tab.with-path {
+  height: 40px;
+}
+
+.tab-path {
+  overflow: hidden;
+  direction: rtl;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+.tab-path > span {
+  unicode-bidi: isolate;
+  direction: ltr;
+}
+
 .toolbar .tab-close {
   display: inline-flex;
   align-items: center;

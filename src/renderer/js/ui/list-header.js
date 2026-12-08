@@ -4,7 +4,9 @@ import {
   LIST_COLUMNS,
   hasCustomListColumnWidths,
   isListColumnVisible,
+  isListColumnSelectionDefault,
   listGridTemplate,
+  resetListColumnVisibility,
   resetListColumnWidth,
   setListColumnVisible,
   setListColumnWidth,
@@ -47,6 +49,10 @@ const syncColumnOptions = () => {
   });
   const reset = popup?.querySelector('.column-menu-reset');
   if (reset) reset.hidden = !hasCustomListColumnWidths();
+  const resetSelection = popup?.querySelector('[data-reset="selection"]');
+  if (resetSelection) resetSelection.hidden = isListColumnSelectionDefault();
+  const separator = popup?.querySelector('.column-menu-separator');
+  if (separator) separator.hidden = reset?.hidden && resetSelection?.hidden;
 };
 
 const columnOption = (column) => {
@@ -80,16 +86,21 @@ const openColumnMenu = (x, y) => {
   heading.textContent = 'Columns';
   const separator = document.createElement('div');
   separator.className = 'sort-menu-separator column-menu-reset';
+  const resetSelection = menuButton('Reset Column Selection', () => {
+    resetListColumnVisibility();
+    updateListHeader();
+    renderList();
+    syncColumnOptions();
+  });
+  resetSelection.dataset.reset = 'selection';
   const reset = menuButton('Reset Column Widths', () => {
     resetListColumnWidth();
     applyGridTemplate();
     close();
   });
   reset.classList.add('column-menu-reset');
-  popup.append(heading, ...LIST_COLUMNS.map(columnOption), separator, reset);
+  popup.append(heading, ...LIST_COLUMNS.map(columnOption), separator, resetSelection, reset);
   syncColumnOptions();
-  separator.hidden = reset.hidden;
-
   document.body.append(popup);
   const { width, height } = popup.getBoundingClientRect();
   popup.style.left = `${Math.max(8, Math.min(x, window.innerWidth - width - 8))}px`;

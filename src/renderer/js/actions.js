@@ -4,7 +4,7 @@ import { navigate, load } from './navigation.js';
 import { selectOnly, selectAll } from './selection.js';
 import { startRename } from './ui/rename.js';
 import { setStatus, showError } from './ui/status.js';
-import { openTab } from './ui/tabs.js';
+import { openTab, getTabPath, tabLabel } from './ui/tabs.js';
 import { setInfoOpen } from './ui/info-panel.js';
 import { tabsEnabled } from './settings.js';
 
@@ -44,13 +44,29 @@ export const newFolder = async () => {
 };
 
 // Shared by context menu, Edit/keyboard shortcuts, and menu items.
+const transferToTab = async (paths, tabId, mode) => {
+  const destination = getTabPath(tabId);
+  if (!paths.length || !destination) return;
+  const result = await api.transfer(paths, destination, mode);
+  await load(state.path);
+  const verb = mode === 'move' ? 'Moved' : 'Copied';
+  const summary = result.count
+    ? `${verb} ${plural(result.count)} to ${tabLabel(destination)}`
+    : 'No items were transferred';
+  setStatus(result.errors.length ? `${summary}; ${result.errors.length} failed: ${result.errors[0].message}` : summary, result.errors.length > 0);
+};
+
 export const runAction = async (
   action,
-  { paths = [...state.selected], pasteTarget = state.path, openInTabPath = null } = {},
+  { paths = [...state.selected], pasteTarget = state.path, openInTabPath = null, tabId = null } = {},
 ) => {
   const entries = paths.map((p) => state.byPath.get(p)).filter(Boolean);
   try {
     switch (action) {
+      case 'moveToTab':
+        return await transferToTab(paths, tabId, 'move');
+      case 'copyToTab':
+        return await transferToTab(paths, tabId, 'copy');
       case 'open':
         if (entries.length === 1) return activate(entries[0]);
         for (const entry of entries.filter((e) => !e.isDirectory)) {

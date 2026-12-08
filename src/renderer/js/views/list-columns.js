@@ -5,7 +5,7 @@ const STORAGE_KEY = 'appfolio.listColumns';
 const WIDTHS_KEY = 'appfolio.listColumnWidths';
 const MIN_WIDTH = 50;
 const MIN_NAME_WIDTH = 120;
-const DEFAULT_VISIBLE = ['modified', 'size'];
+const DEFAULT_VISIBLE = ['modified', 'created', 'size', 'kind'];
 const DATE_WIDTH = 'minmax(90px, 170px)';
 
 // Every column the list view can show, in display order. Name is always shown.
@@ -54,6 +54,19 @@ export const setListColumnVisible = (id, show) => {
   if (show) visible.add(id);
   else visible.delete(id);
   localStorage.setItem(STORAGE_KEY, JSON.stringify([...visible]));
+};
+
+export const resetListColumnVisibility = () => {
+  visible = new Set(DEFAULT_VISIBLE);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify([...visible]));
+};
+
+export const isListColumnSelectionDefault = () => {
+  const current = visibleListColumns().map((column) => column.id).join(',');
+  const defaults = LIST_COLUMNS.filter((column) => column.id === 'name' || DEFAULT_VISIBLE.includes(column.id))
+    .map((column) => column.id)
+    .join(',');
+  return current === defaults;
 };
 
 const minWidthOf = (id) => (id === 'name' ? MIN_NAME_WIDTH : MIN_WIDTH);

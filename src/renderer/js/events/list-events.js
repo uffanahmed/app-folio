@@ -4,7 +4,7 @@ import { state } from '../state.js';
 import { onItemClick, clearSelection, selectOnly } from '../selection.js';
 import { activate } from '../actions.js';
 import { navigate } from '../navigation.js';
-import { openTab } from '../ui/tabs.js';
+import { openTab, listTabs } from '../ui/tabs.js';
 import { tabsEnabled } from '../settings.js';
 
 const isPlainClick = (e) => !e.shiftKey && !e.metaKey && !e.ctrlKey;
@@ -51,6 +51,12 @@ export const initListEvents = () => {
     } else {
       clearSelection();
     }
-    api.showContextMenu({ paths: [...state.selected], currentDir: state.path, pasteTarget, openInTabPath });
+    api.showContextMenu({
+      paths: [...state.selected],
+      currentDir: state.path,
+      pasteTarget,
+      openInTabPath,
+      tabs: tabsEnabled() ? listTabs() : [],
+    });
   });
 };

@@ -33,6 +33,7 @@ const TOOLBAR_OPTIONS = [
   ['refresh', 'Refresh', 'Reload the current folder.'],
   ['copy', 'Copy', 'Copy the selected files or folders.'],
   ['cut', 'Cut', 'Cut the selected files or folders to move them.'],
+  ['duplicate', 'Duplicate', 'Make a copy of the selected files or folders next to the originals (⌘D).'],
   ['trash', 'Move to Trash', 'Move the selected files or folders to the Trash.'],
   ['reveal', 'Reveal in Finder', 'Show the selection (or current folder) in Finder.'],
   ['info', 'Info', 'Toggle a side panel with details about the selected item.'],
@@ -340,10 +341,24 @@ const renderToolbar = () => {
   );
 };
 
+const renderVideoPreview = () => {
+  const preview = settings.videoPreview;
+  $('video-preview-toggle').checked = preview.enabled;
+  const modes = $('video-preview-modes');
+  modes.classList.toggle('disabled', !preview.enabled);
+  modes.querySelectorAll('[data-video-mode]').forEach((card) => {
+    const active = card.dataset.videoMode === preview.mode;
+    card.classList.toggle('active', active);
+    card.setAttribute('aria-checked', String(active));
+    card.disabled = !preview.enabled;
+  });
+};
+
 const render = () => {
   renderAppearance();
   renderIconSets();
   renderViews();
+  renderVideoPreview();
   renderSorting();
   renderMediaFolders();
   renderToolbar();
@@ -379,6 +394,11 @@ const bind = () => {
   $('media-toggle').addEventListener('change', (e) => update({ mediaFolders: { enabled: e.target.checked } }));
   $('media-view').addEventListener('change', (e) => update({ mediaFolders: { view: e.target.value } }));
   $('tabs-toggle').addEventListener('change', (e) => update({ tabs: e.target.checked }));
+  $('tab-path-toggle').addEventListener('change', (e) => update({ tabPath: e.target.checked }));
+  $('video-preview-toggle').addEventListener('change', (e) => update({ videoPreview: { enabled: e.target.checked } }));
+  document.querySelectorAll('[data-video-mode]').forEach((card) =>
+    card.addEventListener('click', () => update({ videoPreview: { mode: card.dataset.videoMode } })),
+  );
   $('btn-open-icon-folder').addEventListener('click', () => api.openIconSetsFolder());
   $('btn-reload-icons').addEventListener('click', async () => {
     iconSets = await api.reloadIconSets();
