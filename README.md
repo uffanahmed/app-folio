@@ -84,6 +84,8 @@ ADD_HERE_ANIMATION_FOR_QUICK_VIDEO_SCRUB_PREVIEW
 ### Performance
 
 - Media thumbnails load lazily, and folder mosaics are cached for a short time to keep folders fast to open.
+- Generated image thumbnails and 10 video frames (from start to end) are saved to a preview cache in the app data folder, so folders with many pictures and videos scroll smoothly. Stale previews are rebuilt automatically when a file changes.
+- Clear the cache from Settings → Performance. Previews are rebuilt as you browse.
 
 ## Screenshots and Demos
 
@@ -150,6 +152,7 @@ Open Settings from the app menu. The main sections are:
 | Views | Toolbar views, default and last used view, sorting and grouping, media folders, selection checkboxes, folder mosaic, quick video preview |
 | Toolbar | Header buttons |
 | Tabs | Tab bar and tab path display |
+| Performance | Preview cache size and Clear cache |
 | Keyboard | Rebind keyboard shortcuts |
 
 ## Keyboard Shortcuts
@@ -202,6 +205,7 @@ app-folio/
 
 - **Video previews are slow or use much CPU**: turn off Quick video preview, or use the thumbnail view for large folders.
 - **Folder mosaic is not showing**: the folder must have more than 80% pictures or videos, and the setting must be on.
+- **Previews look outdated or take space on disk**: open Settings → Performance and click Clear cache.
 - **Keyboard shortcut does not work**: check for a conflict in Settings → Keyboard.
 
 ## Contributing

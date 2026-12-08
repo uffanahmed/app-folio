@@ -39,7 +39,8 @@ async function serveFile(request) {
   }
   if (!stats.isFile()) return new Response('Not a file', { status: 404 });
 
-  const headers = { 'Content-Type': mimeFor(filePath), 'Accept-Ranges': 'bytes' };
+  // Allows canvas reads of media frames in the renderer (used for cached video previews).
+  const headers = { 'Content-Type': mimeFor(filePath), 'Accept-Ranges': 'bytes', 'Access-Control-Allow-Origin': '*' };
   const range = parseRange(request.headers.get('range'), stats.size);
 
   if (request.headers.has('range') && !range) {

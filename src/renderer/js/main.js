@@ -60,6 +60,7 @@ const bindMenu = () => {
   api.onFavoritesChanged(() => {
     void renderSidebar(navigate);
   });
+  api.onPreviewCacheCleared(() => void refresh());
 
   api.onMenu('menu:back', goBack);
   api.onMenu('menu:forward', goForward);

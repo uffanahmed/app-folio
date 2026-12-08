@@ -1,0 +1,77 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const { createPreviewCache } = require('../src/main/preview-cache');
+
+const setup = async () => {
+  const root = await fs.mkdtemp(path.join(process.env.TMPDIR || os.tmpdir(), 'folio-cache-'));
+  const media = path.join(root, 'media');
+  await fs.mkdir(media);
+  const file = path.join(media, 'clip.mp4');
+  await fs.writeFile(file, 'video-bytes');
+  const cache = createPreviewCache(path.join(root, 'cache'));
+  return { root, file, cache };
+};
+
+test('stored previews are found by lookup and removed by clear', async () => {
+  const { root, file, cache } = await setup();
+  try {
+    const before = await cache.lookup([file]);
+    assert.deepEqual(before[file].slots, {});
+
+    await cache.store(before[file].key, 'thumb', Buffer.from('jpeg'));
+    await cache.store(before[file].key, 'frame-0', Buffer.from('frame'));
+
+    const after = await cache.lookup([file]);
+    assert.equal(after[file].key, before[file].key);
+    assert.deepEqual(Object.keys(after[file].slots).sort(), ['frame-0', 'thumb']);
+    assert.equal(await cache.size(), 'jpeg'.length + 'frame'.length);
+
+    await cache.clear();
+    assert.equal(await cache.size(), 0);
+    assert.deepEqual((await cache.lookup([file]))[file].slots, {});
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test('editing a file changes its key so stale previews are not served', async () => {
+  const { root, file, cache } = await setup();
+  try {
+    const { key } = (await cache.lookup([file]))[file];
+    await cache.store(key, 'thumb', Buffer.from('old'));
+
+    const later = new Date(Date.now() + 60_000);
+    await fs.utimes(file, later, later);
+
+    const edited = await cache.lookup([file]);
+    assert.notEqual(edited[file].key, key);
+    assert.deepEqual(edited[file].slots, {});
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test('store rejects malformed keys, unknown slots and empty data', async () => {
+  const { root, file, cache } = await setup();
+  try {
+    const { key } = (await cache.lookup([file]))[file];
+    await assert.rejects(cache.store('../escape', 'thumb', Buffer.from('x')), TypeError);
+    await assert.rejects(cache.store(key, 'frame-10', Buffer.from('x')), TypeError);
+    await assert.rejects(cache.store(key, 'thumb', Buffer.alloc(0)), RangeError);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test('lookup ignores relative paths and missing files', async () => {
+  const { root, cache } = await setup();
+  try {
+    const result = await cache.lookup(['relative/clip.mp4', path.join(root, 'missing.mp4')]);
+    assert.deepEqual(result, {});
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});

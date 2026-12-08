@@ -6,6 +6,7 @@ const fileService = require('./file-service');
 const { sampleFolderMedia } = require('./folder-mosaic');
 const { runSearch } = require('./search-service');
 const places = require('./places-service');
+const { createPreviewCache } = require('./preview-cache');
 const { buildContextMenu } = require('./menu');
 const { buildTransferPrompt } = require('./transfer-prompt');
 const pkg = require('../../package.json');
@@ -226,6 +227,18 @@ function registerAppIpc({ settingsStore, iconSets, windows }) {
   ipcMain.on('window:open-settings', () => windows.openSettingsWindow());
 }
 
+// Generated thumbnails and video frames live under userData so the user can clear them from Settings.
+function registerPreviewCacheIpc({ windows }) {
+  const cache = createPreviewCache(path.join(app.getPath('userData'), 'preview-cache'));
+  ipcMain.handle('preview-cache:status', (_event, paths) => cache.lookup(Array.isArray(paths) ? paths : []));
+  ipcMain.handle('preview-cache:store', (_event, key, slot, data) => cache.store(key, slot, data));
+  ipcMain.handle('preview-cache:size', () => cache.size());
+  ipcMain.handle('preview-cache:clear', async () => {
+    await cache.clear();
+    windows.broadcast('preview-cache:cleared');
+  });
+}
+
 function registerPlacesIpc({ windows }) {
   ipcMain.handle('places:locations', () => places.listLocations());
   ipcMain.handle('places:recents', () => places.listRecents());
@@ -239,6 +252,7 @@ function registerIpc(services) {
   registerFavoriteIpc(services);
   registerAppIpc(services);
   registerPlacesIpc(services);
+  registerPreviewCacheIpc(services);
 }
 
 module.exports = { registerIpc };

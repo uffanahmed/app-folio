@@ -19,6 +19,7 @@
         <button class="nav-item" data-section="views"><span data-icon="icons"></span>Views</button>
         <button class="nav-item" data-section="toolbar"><span data-icon="toolbar"></span>Toolbar</button>
         <button class="nav-item" data-section="tabs"><span data-icon="tabs"></span>Tabs</button>
+        <button class="nav-item" data-section="performance"><span data-icon="toolbar"></span>Performance</button>
         <button class="nav-item" data-section="keyboard"><span data-icon="keyboard"></span>Keyboard</button>
       </nav>
 
@@ -212,6 +213,21 @@
             </span>
             <input type="checkbox" class="switch" id="tab-path-toggle" />
           </label>
+        </section>
+
+        <section class="panel" id="section-performance" hidden>
+          <h1>Performance</h1>
+          <p class="lead">Folio saves generated image thumbnails and video frames to a cache folder, so folders full of pictures and videos scroll faster.</p>
+          <div class="toggle-row cache-row">
+            <span>
+              <span class="toggle-title">Preview cache</span>
+              <span class="toggle-desc">Video previews use 10 frames sampled from start to end. Cached previews update when a file changes. Clearing the cache removes all generated previews; they are rebuilt as you browse.</span>
+            </span>
+            <span class="cache-actions">
+              <span class="cache-size" id="preview-cache-size">Calculating…</span>
+              <button class="btn" id="btn-clear-cache">Clear cache</button>
+            </span>
+          </div>
         </section>
 
         <section class="panel" id="section-keyboard" hidden>

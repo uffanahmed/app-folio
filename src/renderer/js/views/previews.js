@@ -2,6 +2,7 @@ import { state } from '../state.js';
 import { videoPreviewSettings } from '../settings.js';
 import { mediaKind, mediaUrl } from '../utils/media.js';
 import { resolveIconPath } from '../utils/icon-resolver.js';
+import { loadPreviewMedia } from '../utils/thumbnail-jobs.js';
 
 const GLYPHS = {
   folder: '📁',
@@ -37,62 +38,91 @@ export const createGlyph = (entry) => {
   return img;
 };
 
+// Previews load only when their item scrolls near the viewport, so large folders cost little until they are seen.
+const loadWhenVisible = new WeakMap();
+const visibilityObserver = new IntersectionObserver(
+  (records) => {
+    for (const record of records) {
+      if (!record.isIntersecting) continue;
+      const load = loadWhenVisible.get(record.target);
+      visibilityObserver.unobserve(record.target);
+      loadWhenVisible.delete(record.target);
+      load?.();
+    }
+  },
+  { rootMargin: '200px' },
+);
+
+// Images and videos show a cached JPEG (for videos, the frame at about 11%). Failures fall back to the glyph.
 export const createPreview = (li, entry, { interactive = false } = {}) => {
   const kind = mediaKind(entry);
   if (kind !== 'image' && kind !== 'video') return null;
 
-  const media = document.createElement(kind === 'video' ? 'video' : 'img');
+  const media = document.createElement('img');
   media.className = 'preview';
+  media.alt = '';
   media.draggable = false;
+  media.addEventListener('load', () => li.classList.add('has-preview'), { once: true });
+  media.addEventListener('error', () => media.remove(), { once: true });
 
-  const markLoaded = () => li.classList.add('has-preview');
-  const removeOnFailure = () => media.remove();
-
-  if (kind === 'video') {
-    Object.assign(media, { muted: true, preload: 'metadata', playsInline: true });
-    media.addEventListener('loadeddata', markLoaded, { once: true });
-    media.addEventListener('error', removeOnFailure, { once: true });
-    media.src = `${mediaUrl(entry.path)}#t=0.1`;
-    if (interactive) attachQuickVideoPreview(li, media);
-  } else {
-    media.alt = '';
-    media.loading = 'lazy';
-    media.addEventListener('load', markLoaded, { once: true });
-    media.addEventListener('error', removeOnFailure, { once: true });
-    media.src = mediaUrl(entry.path);
-  }
+  loadWhenVisible.set(media, () => showPreview(li, media, entry, { interactive }));
+  visibilityObserver.observe(media);
   return media;
 };
 
-const THUMBNAIL_TIME = 0.1;
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-
-// Hover mode plays muted while the pointer is over the item; scrub mode seeks to the pointer's horizontal position.
-function attachQuickVideoPreview(li, media) {
-  const { enabled, mode } = videoPreviewSettings();
-  if (!enabled) return;
-
-  if (mode === 'hover') {
-    li.addEventListener('pointerenter', () => {
-      media.play().catch(() => {});
-    });
-    li.addEventListener('pointerleave', () => {
-      media.pause();
-      media.currentTime = THUMBNAIL_TIME;
-    });
+const showPreview = async (li, media, entry, { interactive }) => {
+  const preview = await loadPreviewMedia(entry);
+  if (!preview) {
+    // Images can still show the original file if its thumbnail could not be made; videos keep the glyph.
+    if (mediaKind(entry) === 'image') media.src = mediaUrl(entry.path);
+    else media.remove();
     return;
   }
 
-  // The marker shows where the pointer is on the video's timeline.
+  media.src = preview.poster;
+  const { enabled, mode } = videoPreviewSettings();
+  if (!interactive || !enabled || !preview.frames) return;
+  if (mode === 'hover') attachHoverClip(li, media, entry);
+  else attachScrub(li, media, preview.frames, preview.poster);
+};
+
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+// Hover mode mounts a muted clip while the pointer is over the item and removes it on leave.
+function attachHoverClip(li, media, entry) {
+  let clip = null;
+  li.addEventListener('pointerenter', () => {
+    clip = document.createElement('video');
+    clip.className = 'preview preview-clip';
+    Object.assign(clip, { muted: true, loop: true, playsInline: true, preload: 'auto', src: mediaUrl(entry.path) });
+    media.after(clip);
+    clip.play().catch(() => {});
+  });
+  li.addEventListener('pointerleave', () => {
+    clip?.remove();
+    clip = null;
+  });
+}
+
+// Scrub mode swaps between the cached frames (0% to 100%) as the pointer moves across the item.
+function attachScrub(li, media, frames, poster) {
+  // Decoding every frame up front makes each swap instant.
+  frames.forEach((url) => {
+    const image = new Image();
+    image.src = url;
+  });
+
   const marker = document.createElement('span');
   marker.className = 'scrub-line';
   let ratio = 0;
+  let shownIndex = -1;
   let frame = null;
-  const seek = () => {
+  const showFrame = () => {
     frame = null;
-    const { duration } = media;
-    if (!Number.isFinite(duration) || duration <= 0) return;
-    media.currentTime = clamp(ratio * duration, 0, Math.max(0, duration - 0.05));
+    const index = Math.round(ratio * (frames.length - 1));
+    if (index === shownIndex) return;
+    shownIndex = index;
+    media.src = frames[index];
   };
   li.addEventListener('pointermove', (event) => {
     const { left, width } = media.getBoundingClientRect();
@@ -100,14 +130,15 @@ function attachQuickVideoPreview(li, media) {
     ratio = clamp((event.clientX - left) / width, 0, 1);
     marker.style.left = `${ratio * 100}%`;
     if (!marker.isConnected) media.after(marker);
-    // One seek per animation frame keeps fast pointer movement from queuing decodes.
-    if (frame === null) frame = requestAnimationFrame(seek);
+    // One swap per animation frame keeps fast pointer movement from queuing work.
+    if (frame === null) frame = requestAnimationFrame(showFrame);
   });
   li.addEventListener('pointerleave', () => {
     if (frame !== null) cancelAnimationFrame(frame);
     frame = null;
     marker.remove();
-    media.currentTime = THUMBNAIL_TIME;
+    if (shownIndex !== -1) media.src = poster;
+    shownIndex = -1;
   });
 }
 

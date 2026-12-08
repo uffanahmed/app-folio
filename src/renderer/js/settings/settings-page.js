@@ -489,6 +489,23 @@ const renderVideoPreview = () => {
   });
 };
 
+const formatBytes = (bytes) => {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ['KB', 'MB', 'GB'];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`;
+};
+
+const renderCacheSize = async () => {
+  const bytes = await api.previewCacheSize();
+  $('preview-cache-size').textContent = formatBytes(bytes);
+};
+
 const render = () => {
   renderAppearance();
   renderIconSets();
@@ -501,6 +518,7 @@ const render = () => {
   $('tabs-toggle').checked = settings.tabs;
   $('selection-checkbox-toggle').checked = settings.selectionCheckbox;
   $('folder-mosaic-toggle').checked = settings.folderMosaic;
+  void renderCacheSize();
 };
 
 const showSection = (name) => {
@@ -544,6 +562,17 @@ const bind = () => {
     iconSets = await api.reloadIconSets();
     render();
   });
+  $('btn-clear-cache').addEventListener('click', async () => {
+    const button = $('btn-clear-cache');
+    button.disabled = true;
+    try {
+      await api.clearPreviewCache();
+    } finally {
+      button.disabled = false;
+    }
+    await renderCacheSize();
+  });
+  api.onPreviewCacheCleared(() => void renderCacheSize());
   $('btn-reset-shortcuts').addEventListener('click', () => {
     stopRecording();
     const bindings = Object.fromEntries(SHORTCUT_ACTIONS.map((action) => [action.id, null]));
