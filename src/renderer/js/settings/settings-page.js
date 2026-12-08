@@ -586,6 +586,11 @@ const bind = () => {
     await renderCacheSize();
   });
   api.onPreviewCacheCleared(() => void renderCacheSize());
+  $('btn-open-cache-folder').addEventListener('click', () => api.openPreviewCacheFolder());
+  // Developer-only button: stays hidden in distributed builds.
+  api.isDevMode().then((devMode) => {
+    $('btn-open-cache-folder').hidden = !devMode;
+  });
   $('btn-reset-shortcuts').addEventListener('click', () => {
     stopRecording();
     const bindings = Object.fromEntries(SHORTCUT_ACTIONS.map((action) => [action.id, null]));
