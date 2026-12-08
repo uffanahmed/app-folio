@@ -5,8 +5,8 @@ const crypto = require('node:crypto');
 // Generated previews are JPEG files named "<key>-<slot>.jpg".
 // The key hashes path, size and mtime, so editing a file produces a new key and the old entry is simply unused.
 const KEY_PATTERN = /^[a-f0-9]{40}$/;
-const SLOT_PATTERN = /^(thumb|frame-[0-9])$/;
-const ENTRY_PATTERN = /^([a-f0-9]{40})-(thumb|frame-[0-9])\.jpg$/;
+const SLOT_PATTERN = /^(thumb|mosaic|frame-[0-9])$/;
+const ENTRY_PATTERN = /^([a-f0-9]{40})-(thumb|mosaic|frame-[0-9])\.jpg$/;
 const MAX_BYTES = 8 * 1024 * 1024;
 
 const keyFor = (filePath, stats) =>
@@ -65,8 +65,19 @@ function createPreviewCache(dir) {
     return total;
   }
 
-  async function clear() {
-    await fs.rm(dir, { recursive: true, force: true });
+  // Without a window, everything is removed. With maxAgeMs, only entries written within that window are removed.
+  async function clear(maxAgeMs) {
+    if (maxAgeMs === undefined) {
+      await fs.rm(dir, { recursive: true, force: true });
+      return;
+    }
+    const cutoff = Date.now() - maxAgeMs;
+    const entries = await fs.readdir(dir).catch(() => []);
+    await Promise.all(entries.map(async (name) => {
+      const file = path.join(dir, name);
+      const stats = await fs.stat(file).catch(() => null);
+      if (stats?.isFile() && stats.mtimeMs >= cutoff) await fs.rm(file, { force: true });
+    }));
   }
 
   return { lookup, store, size, clear, dir };

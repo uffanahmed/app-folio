@@ -177,15 +177,15 @@
             <div class="video-preview-modes" id="video-preview-modes" role="radiogroup" aria-label="Quick video preview mode">
               <button type="button" class="choice-card" data-video-mode="hover" role="radio">
                 <span class="toggle-title">Play on hover</span>
-                <span class="toggle-desc">Starts the video without sound when the pointer is over its thumbnail.</span>
+                <span class="toggle-desc">Steps through 10 cached frames one after another while the pointer is over the thumbnail.</span>
               </button>
               <button type="button" class="choice-card" data-video-mode="scrub" role="radio">
                 <span class="toggle-title">Scrub with pointer</span>
-                <span class="toggle-desc">Move the pointer left to right over the thumbnail to step through the video from start to end.</span>
+                <span class="toggle-desc">Move the pointer left to right over the thumbnail to step through the same 10 frames from start to end.</span>
               </button>
             </div>
             <p class="attention-note" id="video-preview-attention">
-              <strong>Uses more system resources.</strong> Scrubbing decodes a new frame on every pointer move, and hover playback decodes video continuously while the pointer is over it. Large or high-resolution videos can noticeably increase CPU and battery use.
+              <strong>Uses more system resources while videos are first indexed.</strong> Each video is decoded once to capture its 10 frames, which are then cached. Browsing large folders of videos can increase CPU and battery use until the cache is built.
             </p>
           </div>
         </section>
@@ -225,6 +225,13 @@
             </span>
             <span class="cache-actions">
               <span class="cache-size" id="preview-cache-size">Calculating…</span>
+              <select id="cache-clear-range" aria-label="Cache range to clear">
+                <option value="1h">Last 1 hour</option>
+                <option value="5h">Last 5 hours</option>
+                <option value="1d">Last 1 day</option>
+                <option value="1w">Last 1 week</option>
+                <option value="all" selected>Everything</option>
+              </select>
               <button class="btn" id="btn-clear-cache">Clear cache</button>
             </span>
           </div>

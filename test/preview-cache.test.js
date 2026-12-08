@@ -54,6 +54,26 @@ test('editing a file changes its key so stale previews are not served', async ()
   }
 });
 
+test('clear with an age window removes only entries written within it', async () => {
+  const { root, file, cache } = await setup();
+  try {
+    const { key } = (await cache.lookup([file]))[file];
+    const recent = await cache.store(key, 'thumb', Buffer.from('recent'));
+    const older = await cache.store(key, 'frame-0', Buffer.from('older'));
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    await fs.utimes(older, twoHoursAgo, twoHoursAgo);
+
+    await cache.clear(60 * 60 * 1000);
+
+    const slots = (await cache.lookup([file]))[file].slots;
+    assert.deepEqual(Object.keys(slots), ['frame-0']);
+    assert.equal(await cache.size(), 'older'.length);
+    await assert.rejects(fs.access(recent));
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
 test('store rejects malformed keys, unknown slots and empty data', async () => {
   const { root, file, cache } = await setup();
   try {

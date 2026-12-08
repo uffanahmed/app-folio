@@ -227,14 +227,24 @@ function registerAppIpc({ settingsStore, iconSets, windows }) {
   ipcMain.on('window:open-settings', () => windows.openSettingsWindow());
 }
 
+// Maps the range choices in Settings to an age window in milliseconds. "all" removes everything.
+const CACHE_RANGES = {
+  '1h': 60 * 60 * 1000,
+  '5h': 5 * 60 * 60 * 1000,
+  '1d': 24 * 60 * 60 * 1000,
+  '1w': 7 * 24 * 60 * 60 * 1000,
+  all: undefined,
+};
+
 // Generated thumbnails and video frames live under userData so the user can clear them from Settings.
 function registerPreviewCacheIpc({ windows }) {
   const cache = createPreviewCache(path.join(app.getPath('userData'), 'preview-cache'));
   ipcMain.handle('preview-cache:status', (_event, paths) => cache.lookup(Array.isArray(paths) ? paths : []));
   ipcMain.handle('preview-cache:store', (_event, key, slot, data) => cache.store(key, slot, data));
   ipcMain.handle('preview-cache:size', () => cache.size());
-  ipcMain.handle('preview-cache:clear', async () => {
-    await cache.clear();
+  ipcMain.handle('preview-cache:clear', async (_event, range = 'all') => {
+    if (!Object.hasOwn(CACHE_RANGES, range)) throw new TypeError('Unknown cache range');
+    await cache.clear(CACHE_RANGES[range]);
     windows.broadcast('preview-cache:cleared');
   });
 }

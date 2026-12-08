@@ -567,7 +567,7 @@ const bind = () => {
     const button = $('btn-clear-cache');
     button.disabled = true;
     try {
-      await api.clearPreviewCache();
+      await api.clearPreviewCache($('cache-clear-range').value);
     } finally {
       button.disabled = false;
     }

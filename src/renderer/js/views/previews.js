@@ -4,6 +4,8 @@ import { mediaKind, mediaUrl } from '../utils/media.js';
 import { resolveIconPath } from '../utils/icon-resolver.js';
 import { loadPreviewMedia } from '../utils/thumbnail-jobs.js';
 
+const FRAME_INTERVAL_MS = 150;
+
 const GLYPHS = {
   folder: '📁',
   image: '🖼️',
@@ -82,35 +84,43 @@ const showPreview = async (li, media, entry, { interactive }) => {
   media.src = preview.poster;
   const { enabled, mode } = videoPreviewSettings();
   if (!interactive || !enabled || !preview.frames) return;
-  if (mode === 'hover') attachHoverClip(li, media, entry);
+  if (mode === 'hover') attachHoverFrames(li, media, preview.frames, preview.poster);
   else attachScrub(li, media, preview.frames, preview.poster);
 };
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-// Hover mode mounts a muted clip while the pointer is over the item and removes it on leave.
-function attachHoverClip(li, media, entry) {
-  let clip = null;
+// Decoding every frame up front makes each swap instant.
+const preloadFrames = (frames) => {
+  frames.forEach((url) => {
+    const image = new Image();
+    image.src = url;
+  });
+};
+
+// Hover mode steps through the cached frames one by one while the pointer is over the item.
+function attachHoverFrames(li, media, frames, poster) {
+  preloadFrames(frames);
+  let timer = null;
+  let index = 0;
   li.addEventListener('pointerenter', () => {
-    clip = document.createElement('video');
-    clip.className = 'preview preview-clip';
-    Object.assign(clip, { muted: true, loop: true, playsInline: true, preload: 'auto', src: mediaUrl(entry.path) });
-    media.after(clip);
-    clip.play().catch(() => {});
+    index = 0;
+    media.src = frames[index];
+    timer = setInterval(() => {
+      index = (index + 1) % frames.length;
+      media.src = frames[index];
+    }, FRAME_INTERVAL_MS);
   });
   li.addEventListener('pointerleave', () => {
-    clip?.remove();
-    clip = null;
+    clearInterval(timer);
+    timer = null;
+    media.src = poster;
   });
 }
 
 // Scrub mode swaps between the cached frames (0% to 100%) as the pointer moves across the item.
 function attachScrub(li, media, frames, poster) {
-  // Decoding every frame up front makes each swap instant.
-  frames.forEach((url) => {
-    const image = new Image();
-    image.src = url;
-  });
+  preloadFrames(frames);
 
   const marker = document.createElement('span');
   marker.className = 'scrub-line';
