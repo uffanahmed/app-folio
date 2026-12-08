@@ -12,9 +12,6 @@ const { buildContextMenu } = require('./menu');
 const { buildTransferPrompt } = require('./transfer-prompt');
 const pkg = require('../../package.json');
 
-// Same flag as `npm run dev`. Distributed builds never pass it, so developer-only tools stay hidden.
-const IS_DEV = process.argv.includes('--dev');
-
 // Cut/copy state lives here because Electron's clipboard can't hold file references.
 let fileClipboard = null; // { mode: 'copy' | 'cut', paths: string[] }
 // The macOS Quick Look window process for the last Space press; replaced on each new preview.
@@ -217,8 +214,6 @@ function registerAppIpc({ settingsStore, iconSets, windows }) {
   ipcMain.handle('iconSets:reload', () => iconSets.reload());
   ipcMain.handle('iconSets:openFolder', async () => shell.openPath(await iconSets.ensureUserDir()));
 
-  ipcMain.handle('app:dev-mode', () => IS_DEV);
-
   ipcMain.handle('app:info', () => ({
     name: app.getName(),
     version: app.getVersion(),
@@ -254,13 +249,11 @@ function registerPreviewCacheIpc({ windows }) {
     await cache.clear(CACHE_RANGES[range]);
     windows.broadcast('preview-cache:cleared');
   });
-  // Developer-only: the cache folder is created lazily, so make sure it exists before opening it.
-  if (IS_DEV) {
-    ipcMain.handle('preview-cache:open-folder', async () => {
-      await fs.mkdir(cacheDir, { recursive: true });
-      return shell.openPath(cacheDir);
-    });
-  }
+  // Creates the folder first, since the cache is created lazily and may not exist yet.
+  ipcMain.handle('preview-cache:open-folder', async () => {
+    await fs.mkdir(cacheDir, { recursive: true });
+    return shell.openPath(cacheDir);
+  });
 }
 
 function registerPlacesIpc({ windows }) {

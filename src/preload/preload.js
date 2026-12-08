@@ -51,7 +51,6 @@ contextBridge.exposeInMainWorld('folio', {
   previewCacheSize: () => ipcRenderer.invoke('preview-cache:size'),
   clearPreviewCache: (range) => ipcRenderer.invoke('preview-cache:clear', range),
   openPreviewCacheFolder: () => ipcRenderer.invoke('preview-cache:open-folder'),
-  isDevMode: () => ipcRenderer.invoke('app:dev-mode'),
   onPreviewCacheCleared: (callback) => subscribe('preview-cache:cleared', callback),
   list: (dirPath, options) => ipcRenderer.invoke('fs:list', dirPath, options),
   folderMosaic: (dirPath, options) => ipcRenderer.invoke('fs:folder-mosaic', dirPath, options),
