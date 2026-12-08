@@ -19,6 +19,7 @@ import { initInfoPanel, toggleInfo } from './ui/info-panel.js';
 import { initPanelResizers } from './ui/panel-resize.js';
 import { initKeyboard } from './events/keyboard.js';
 import { initListEvents } from './events/list-events.js';
+import { initMarquee } from './events/marquee.js';
 import { initFileDragDrop } from './events/file-drag-drop.js';
 import { initFavoriteReorder } from './events/favorite-reorder.js';
 import { initZoom } from './events/zoom.js';
