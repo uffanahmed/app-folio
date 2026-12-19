@@ -18,6 +18,7 @@ app.setPath('userData', path.join(app.getPath('appData'), 'Folio'));
 
 const RENDERER_DIR = path.join(__dirname, '..', 'renderer');
 const BUNDLED_ICON_SETS = path.join(__dirname, '..', '..', 'resources', 'icon-sets');
+const APP_ICON = path.join(__dirname, '..', '..', 'resources', 'icon.png');
 
 // The renderer uses ES modules, which browsers refuse to load over file://.
 // A privileged app:// scheme serves them with a real origin.
@@ -53,6 +54,7 @@ function createIconSetsService() {
 }
 
 app.whenReady().then(() => {
+  if (app.dock) app.dock.setIcon(APP_ICON);
   protocol.handle('app', serveRenderer);
   registerMediaProtocol(protocol);
 

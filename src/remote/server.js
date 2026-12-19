@@ -18,7 +18,7 @@ const MAX_BODY_BYTES = 4096;
 const MAX_ACTION_BYTES = 256 * 1024;
 const MAX_ACTION_ITEMS = 500;
 const ZIP_BIN = '/usr/bin/zip';
-const ASSET_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+const ASSET_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const SECURITY_HEADERS = {
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'",
   'X-Content-Type-Options': 'nosniff',
@@ -208,6 +208,21 @@ function createRemoteServer(deps) {
     sendJson(res, 200, { ok: true, count });
   }
 
+  async function handleMkdir(req, res) {
+    const body = await readJson(req);
+    const dir = await authorizedPath(body.dir);
+    if (!(await fsp.stat(dir)).isDirectory()) throw new HttpError(400, 'Not a folder');
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    if (!name || name === '.' || name === '..' || /[\\/\0]/.test(name)) throw new HttpError(400, 'Invalid folder name');
+    try {
+      await fsp.mkdir(path.join(dir, name));
+    } catch (error) {
+      if (error.code === 'EEXIST') throw new HttpError(409, 'A file or folder with this name already exists');
+      throw new HttpError(400, 'Could not create folder');
+    }
+    sendJson(res, 200, { ok: true, name });
+  }
+
   async function handleTrash(req, res) {
     const body = await readJson(req, MAX_ACTION_BYTES);
     const rawPaths = requireList(body.paths);
@@ -275,6 +290,7 @@ function createRemoteServer(deps) {
     if (req.method === 'POST' && url.pathname === '/api/upload') return handleUpload(req, res, url);
     if (req.method === 'POST' && url.pathname === '/api/transfer') return handleTransfer(req, res);
     if (req.method === 'POST' && url.pathname === '/api/trash') return handleTrash(req, res);
+    if (req.method === 'POST' && url.pathname === '/api/mkdir') return handleMkdir(req, res);
 
     if (url.pathname === '/api/roots') {
       const scope = deps.getScope();

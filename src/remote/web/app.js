@@ -12,6 +12,7 @@ const DRAG_MIME = 'application/x-folio-path';
 
 const ICON_PATHS = {
   folder: ['M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'],
+  newFolder: ['M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'M12 10.5v5M9.5 13h5'],
   file: ['M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M14 3v5h5'],
   image: ['M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 'M3 16l5-5 4 4 3-3 6 6', 'M15 8.5h.01'],
   video: ['M3 7a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'M16 10l5-3v10l-5-3'],
@@ -340,7 +341,9 @@ function setSort(key) {
 function setView(view) {
   state.view = view;
   localStorage.setItem(VIEW_KEY, view);
-  renderAll();
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (document.startViewTransition && !reduceMotion) document.startViewTransition(() => renderAll());
+  else renderAll();
 }
 
 /* ---------- rendering ---------- */
@@ -379,6 +382,7 @@ function renderToolbar() {
     button.setAttribute('aria-selected', String(button.dataset.view === state.view));
   });
   $('btn-upload').disabled = state.path === '';
+  $('btn-newfolder').disabled = state.path === '';
   $('btn-back').disabled = state.history.length === 0;
   $('btn-forward').disabled = state.forward.length === 0;
   $('btn-up').disabled = parentOf(state.path) === null;
@@ -854,6 +858,24 @@ async function startUpload(items, dir) {
 
 /* ---------- bookmarks ---------- */
 
+async function createFolder() {
+  if (!state.path) return;
+  const input = h('input', { type: 'text', class: 'dialog-input', value: 'New folder', 'aria-label': 'Folder name', autocomplete: 'off', maxlength: '255' });
+  const confirmed = openDialog({ title: 'New folder', body: input, okLabel: 'Create' });
+  input.focus();
+  input.select();
+  if (!(await confirmed)) return;
+  const name = input.value.trim();
+  if (!name) return toast('Enter a folder name', true);
+  try {
+    await post('/api/mkdir', { dir: state.path, name });
+    toast(`Created “${name}”`);
+    load(state.path, name);
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
 function readBookmarks() {
   try {
     return JSON.parse(localStorage.getItem(BOOKMARK_KEY)) ?? [];
@@ -1037,6 +1059,7 @@ function onContextMenu(event) {
   const node = event.target.closest?.('[data-path]');
   if (!node) {
     showMenu(event.clientX, event.clientY, [
+      { label: 'New folder', icon: 'newFolder', disabled: !state.path, run: createFolder },
       { label: 'Paste', icon: 'paste', disabled: !state.clipboard || !state.path, run: () => paste() },
       { separator: true },
       { label: 'Upload files…', icon: 'upload', disabled: !state.path, run: () => $('file-input').click() },
@@ -1072,9 +1095,43 @@ function onContextMenu(event) {
 
 /* ---------- wiring ---------- */
 
+// Touch screens have no right-click, so a long press on an item opens the same menu.
+let longPressTimer = 0;
+let longPressStart = null;
+let suppressClick = false;
+function bindTouchMenu() {
+  const view = $('view');
+  const cancel = () => {
+    clearTimeout(longPressTimer);
+    longPressTimer = 0;
+  };
+  view.addEventListener('pointerdown', (event) => {
+    suppressClick = false;
+    if (event.pointerType === 'mouse' || !event.target.closest?.('[data-path]')) return;
+    longPressStart = { x: event.clientX, y: event.clientY };
+    longPressTimer = setTimeout(() => {
+      longPressTimer = 0;
+      suppressClick = true;
+      onContextMenu({ preventDefault() {}, target: event.target, clientX: longPressStart.x, clientY: longPressStart.y });
+    }, 500);
+  });
+  view.addEventListener('pointermove', (event) => {
+    if (longPressTimer && Math.hypot(event.clientX - longPressStart.x, event.clientY - longPressStart.y) > 10) cancel();
+  });
+  view.addEventListener('pointerup', cancel);
+  view.addEventListener('pointercancel', cancel);
+  view.addEventListener('click', (event) => {
+    if (!suppressClick) return;
+    suppressClick = false;
+    event.stopPropagation();
+    event.preventDefault();
+  }, true);
+}
+
 function setIcons() {
   const named = {
     'btn-upload': 'upload',
+    'btn-newfolder': 'newFolder',
     'btn-back': 'back',
     'btn-forward': 'forward',
     'btn-up': 'up',
@@ -1099,6 +1156,8 @@ function bindEvents() {
       { label: 'Upload folder…', icon: 'folder', run: () => $('folder-input').click() },
     ]);
   });
+  $('btn-newfolder').addEventListener('click', createFolder);
+  bindTouchMenu();
   for (const id of ['file-input', 'folder-input']) {
     $(id).addEventListener('change', (event) => {
       const input = event.currentTarget;
