@@ -827,6 +827,9 @@ button, input { font: inherit; color: inherit; }
   .head-cell:nth-child(n+3) { display: none; }
   .keys { display: none; }
   .brand strong { display: none; }
+  /* Toolbar groups stretch to fill each row, and their buttons share the width evenly. */
+  .nav-group, .view-switch { flex: 1 1 auto; }
+  .nav-group > *, .view-switch > * { flex: 1 1 0; display: flex; justify-content: center; }
 }
 
 
