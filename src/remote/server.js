@@ -30,7 +30,7 @@ class HttpError extends Error {
 //   webDir          folder with the browser UI (index.html, app.js, app.css)
 //   thumbnails      { thumbnailFor(filePath) } from thumbnails.js
 //   getScope        () => { fullDisk, folders }
-//   verifyLogin     async (username, password) => boolean
+//   verifyLogin     async (password) => boolean
 //   getTls          async () => { cert, key }
 //   getAddresses    () => string[] of LAN IPv4 addresses
 function createRemoteServer(deps) {
@@ -133,12 +133,11 @@ function createRemoteServer(deps) {
     const state = failures.get(ip);
     if (state?.lockedUntil > Date.now()) throw new HttpError(429, 'Too many attempts. Try again later.');
     const body = await readJson(req);
-    const ok = typeof body.username === 'string' && typeof body.password === 'string'
-      && (await deps.verifyLogin(body.username, body.password));
+    const ok = typeof body.password === 'string' && (await deps.verifyLogin(body.password));
     if (!ok) {
       const count = (state?.count ?? 0) + 1;
       failures.set(ip, { count, lockedUntil: count >= MAX_FAILED_LOGINS ? Date.now() + LOCKOUT_MS : 0 });
-      throw new HttpError(401, 'Wrong username or password');
+      throw new HttpError(401, 'Wrong password');
     }
     failures.delete(ip);
     const token = crypto.randomBytes(32).toString('base64url');

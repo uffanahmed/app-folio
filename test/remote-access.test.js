@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { hashPassword, verifyPassword, isValidUsername, isValidPassword } = require('../src/remote/credentials');
+const { hashPassword, verifyPassword, isValidPassword } = require('../src/remote/credentials');
 const { isPathAllowed } = require('../src/remote/access-rules');
 const { parseRange } = require('../src/remote/browse');
 const { createRemoteStore } = require('../src/remote/remote-store');
@@ -14,11 +14,9 @@ test('credentials verify only the original password', () => {
   assert.equal(verifyPassword('correct-horse!', stored), false);
 });
 
-test('credentials reject short passwords and malformed usernames', () => {
+test('credentials reject short passwords', () => {
   assert.equal(isValidPassword('short'), false);
-  assert.equal(isValidUsername('ab'), false);
-  assert.equal(isValidUsername('bad name'), false);
-  assert.equal(isValidUsername('uffan_1'), true);
+  assert.equal(isValidPassword('long-enough'), true);
 });
 
 test('path scope does not allow sibling-prefix or traversal escapes', () => {

@@ -5,10 +5,12 @@ import { applyAppearance, loadColorSchemes } from './utils/color-schemes.js';
 const $ = (id) => document.getElementById(id);
 
 const els = {
-  username: $('remote-username'),
   password: $('remote-password'),
   credentialsForm: $('credentials-form'),
   credentialsStatus: $('credentials-status'),
+  saveCredentials: $('btn-save-credentials'),
+  unlockCredentials: $('btn-unlock-credentials'),
+  lockBadge: $('lock-badge'),
   enabled: $('remote-enabled'),
   enabledLabel: $('remote-enabled-label'),
   enableHint: $('enable-hint'),
@@ -106,25 +108,51 @@ const renderUrls = () => {
   heading.textContent = `Open one of these in a browser on the same network. Port ${state.port}.`;
   els.urls.append(heading);
   for (const url of state.urls) {
+    const row = document.createElement('div');
+    row.className = 'url-row';
     const link = document.createElement('code');
     link.className = 'url';
     link.textContent = url;
-    els.urls.append(link);
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'icon-btn copy-url';
+    copy.dataset.url = url;
+    copy.title = 'Copy URL';
+    copy.setAttribute('aria-label', `Copy ${url}`);
+    copy.innerHTML = '<span data-icon="copy"></span>';
+    row.append(link, copy);
+    els.urls.append(row);
   }
 };
+
+els.urls.addEventListener('click', async (event) => {
+  const button = event.target.closest('.copy-url');
+  if (!button) return;
+  await api.copyRemoteText(button.dataset.url);
+  button.classList.add('copied');
+  button.title = 'Copied';
+  setTimeout(() => {
+    button.classList.remove('copied');
+    button.title = 'Copy URL';
+  }, 1500);
+});
 
 const render = () => {
   if (!state) return;
   const hasCredentials = state.configured;
-  if (document.activeElement !== els.username && !els.username.value) {
-    els.username.value = state.username || '';
-  }
+  const locked = hasCredentials && !state.unlocked;
+  els.password.disabled = locked;
+  els.password.placeholder = locked ? 'Locked' : hasCredentials ? 'Enter a new password' : 'Set a password';
+  els.saveCredentials.disabled = locked;
+  els.saveCredentials.textContent = hasCredentials ? 'Save new password' : 'Save password';
+  els.unlockCredentials.hidden = !locked;
+  els.lockBadge.hidden = !locked;
   els.enabled.checked = state.enabled;
   els.enabledLabel.textContent = state.enabled ? 'On' : 'Off';
   els.cardEnable.classList.toggle('needs-credentials', !hasCredentials);
   els.enableHint.textContent = hasCredentials
     ? 'Starting the server asks for your Mac password.'
-    : 'Save a username and password first.';
+    : 'Save a password first.';
   els.cardEnable.classList.toggle('on', state.enabled);
   els.fullDisk.checked = state.scope.fullDisk;
   els.folderList.classList.toggle('dimmed', state.scope.fullDisk);
@@ -135,24 +163,34 @@ const render = () => {
 
 els.credentialsForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const username = els.username.value.trim();
   const password = els.password.value;
   showText(els.credentialsStatus, 'Saving…');
   try {
-    state = await api.setRemoteCredentials(username, password);
+    state = await api.setRemoteCredentials(password);
     els.password.value = '';
-    showText(els.credentialsStatus, 'Saved. Any open browser sessions were signed out.');
+    showText(els.credentialsStatus, 'Saved and locked. Any open browser sessions were signed out.');
     render();
   } catch (error) {
     showText(els.credentialsStatus, error.message, true);
   }
 });
 
+els.unlockCredentials.addEventListener('click', async () => {
+  showText(els.credentialsStatus, 'Waiting for your Mac password…');
+  try {
+    state = await api.unlockRemoteCredentials();
+    showText(els.credentialsStatus, 'Unlocked for 5 minutes. Enter a new password and save.');
+  } catch (error) {
+    showText(els.credentialsStatus, error.message, true);
+  }
+  render();
+});
+
 els.enabled.addEventListener('change', async () => {
   const wantOn = els.enabled.checked;
   showText(els.enableError, '');
   if (wantOn && !state.configured) {
-    showText(els.enableError, 'Save a username and password first.', true);
+    showText(els.enableError, 'Save a password first.', true);
     render();
     return;
   }

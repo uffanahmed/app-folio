@@ -379,6 +379,47 @@
   color: var(--danger);
 }
 
+.url-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.url-row .url {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copy-url {
+  flex: none;
+}
+
+.copy-url:hover {
+  color: var(--accent);
+}
+
+.copy-url.copied {
+  color: var(--accent);
+  background: var(--hover);
+}
+
+.lock-badge {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: var(--muted);
+  background: var(--panel-raised);
+}
+
+.remote input:disabled {
+  opacity: 0.55;
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;

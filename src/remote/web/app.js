@@ -504,7 +504,7 @@ function showLogin(message = '') {
   $('app').hidden = true;
   $('login').hidden = false;
   $('login-error').textContent = message;
-  $('login-user').focus();
+  $('login-pass').focus();
 }
 
 async function enter() {
@@ -584,7 +584,7 @@ function bindEvents() {
       await api('/api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: $('login-user').value, password: $('login-pass').value }),
+        body: JSON.stringify({ password: $('login-pass').value }),
       });
       $('login-pass').value = '';
       await enter();

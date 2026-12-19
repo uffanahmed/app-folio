@@ -21,20 +21,20 @@
       </header>
 
       <section class="card" id="card-credentials">
-        <h2>1. Login credentials</h2>
-        <p class="hint">These are required by the browser login. Anyone who has them can open the files you allow.</p>
+        <div class="row between">
+          <h2>1. Access password</h2>
+          <span class="lock-badge" id="lock-badge" data-icon="lock" hidden></span>
+        </div>
+        <p class="hint">One password protects the browser login. Anyone who knows it can open the folders you allow. Once saved it stays locked; unlock with your Mac password to change it.</p>
         <form id="credentials-form" autocomplete="off" class="stack">
-          <label class="field">
-            <span>Username</span>
-            <input id="remote-username" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. folio" />
-          </label>
           <label class="field">
             <span>Password <em>(min 8 characters)</em></span>
             <input id="remote-password" type="password" autocomplete="new-password" />
           </label>
           <div class="row end">
             <span class="status-text" id="credentials-status" role="status"></span>
-            <button type="submit" class="btn primary" id="btn-save-credentials">Save credentials</button>
+            <button type="button" class="btn" id="btn-unlock-credentials" hidden>Unlock to change</button>
+            <button type="submit" class="btn primary" id="btn-save-credentials">Save password</button>
           </div>
         </form>
       </section>
@@ -43,7 +43,7 @@
         <div class="warning" role="alert">
           <span class="warning-icon" data-icon="alert"></span>
           <p>
-            <strong>Security warning.</strong> Anyone with this username and password can read, download and change every
+            <strong>Security warning.</strong> Anyone with this password can read, download and change every
             file inside the folders you allow below, from any device on your network. Only turn this on in a trusted network.
           </p>
         </div>

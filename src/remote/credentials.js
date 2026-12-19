@@ -1,12 +1,10 @@
 const crypto = require('node:crypto');
 
-const USERNAME_PATTERN = /^[A-Za-z0-9_.-]{3,32}$/;
 const MIN_PASSWORD_LENGTH = 8;
 const KEY_LENGTH = 64;
 // scrypt cost parameters; N=16384 keeps login fast on a laptop while staying memory-hard.
 const SCRYPT = { N: 16384, r: 8, p: 1 };
 
-const isValidUsername = (username) => typeof username === 'string' && USERNAME_PATTERN.test(username);
 const isValidPassword = (password) => typeof password === 'string' && password.length >= MIN_PASSWORD_LENGTH;
 
 function hashPassword(password) {
@@ -28,4 +26,4 @@ function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(actual, expected);
 }
 
-module.exports = { isValidUsername, isValidPassword, hashPassword, verifyPassword, MIN_PASSWORD_LENGTH };
+module.exports = { isValidPassword, hashPassword, verifyPassword, MIN_PASSWORD_LENGTH };

@@ -2,7 +2,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const { spawn } = require('node:child_process');
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, clipboard } = require('electron');
 const fileService = require('./file-service');
 const { sampleFolderMedia } = require('./folder-mosaic');
 const { runSearch } = require('./search-service');
@@ -231,10 +231,14 @@ function registerAppIpc({ settingsStore, iconSets, windows }) {
 
 function registerRemoteIpc({ remoteService }) {
   ipcMain.handle('remote:status', () => remoteService.status());
-  ipcMain.handle('remote:set-credentials', (_event, username, password) => remoteService.setCredentials(username, password));
+  ipcMain.handle('remote:set-credentials', (_event, password) => remoteService.setCredentials(password));
+  ipcMain.handle('remote:unlock-credentials', () => remoteService.unlockCredentials());
   ipcMain.handle('remote:enable', () => remoteService.enable());
   ipcMain.handle('remote:disable', () => remoteService.disable());
   ipcMain.handle('remote:update-scope', (_event, scope) => remoteService.updateScope(scope));
+  ipcMain.handle('remote:copy-text', (_event, text) => {
+    if (typeof text === 'string') clipboard.writeText(text);
+  });
 }
 
 // Maps the range choices in Settings to an age window in milliseconds. "all" removes everything.

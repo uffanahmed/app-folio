@@ -8,17 +8,15 @@ const { createThumbnailService } = require('../remote/thumbnails');
 const { ensureCertificate } = require('../remote/tls');
 const credentials = require('../remote/credentials');
 
+const UNLOCK_WINDOW_MS = 5 * 60 * 1000;
+
 const WEB_DIR = path.join(__dirname, '..', 'remote', 'web');
 
 // Asks macOS for an administrator password. Cancelling or a non-admin account makes osascript fail.
-function confirmWithMacAuthentication() {
+function confirmWithMacAuthentication(prompt = 'Folio needs your Mac password to turn on Remote Access.') {
+  const script = `do shell script "true" with administrator privileges with prompt "${prompt}"`;
   return new Promise((resolve) => {
-    execFile(
-      'osascript',
-      ['-e', 'do shell script "true" with administrator privileges with prompt "Folio needs your Mac password to turn on Remote Access."'],
-      { timeout: 120000 },
-      (error) => resolve(!error),
-    );
+    execFile('osascript', ['-e', script], { timeout: 120000 }, (error) => resolve(!error));
   });
 }
 
@@ -49,23 +47,26 @@ function createRemoteService({ userDataDir, windows }) {
     webDir: WEB_DIR,
     thumbnails,
     getScope: () => store.get().scope,
-    verifyLogin: async (username, password) => {
+    verifyLogin: async (password) => {
       const config = store.get();
-      if (!config.username || !config.passwordHash) return false;
-      const userOk = username === config.username;
-      const passOk = credentials.verifyPassword(password, config.passwordHash);
-      return userOk && passOk;
+      if (!config.passwordHash) return false;
+      return credentials.verifyPassword(password, config.passwordHash);
     },
     getTls: () => ensureCertificate(path.join(userDataDir, 'remote-tls'), lanAddresses()),
     getAddresses: lanAddresses,
   });
 
+  // Once a password is saved it stays locked. Changing it needs a Mac admin unlock that lasts a few minutes.
+  let unlockedUntil = 0;
+  const isUnlocked = () => Date.now() < unlockedUntil;
+
   const status = () => {
     const config = store.get();
     const info = server.info();
+    const configured = Boolean(config.passwordHash);
     return {
-      configured: Boolean(config.username && config.passwordHash),
-      username: config.username,
+      configured,
+      unlocked: configured && isUnlocked(),
       port: info?.port ?? config.port,
       enabled: server.isRunning(),
       urls: info?.urls ?? [],
@@ -79,22 +80,33 @@ function createRemoteService({ userDataDir, windows }) {
   return {
     status,
 
-    async setCredentials(username, password) {
-      if (!credentials.isValidUsername(username)) {
-        throw new Error('Username must be 3–32 characters: letters, numbers, dot, dash or underscore.');
+    async unlockCredentials() {
+      if (!status().configured) return status();
+      if (!(await confirmWithMacAuthentication('Folio needs your Mac password to change the Remote Access password.'))) {
+        throw new Error('Mac authentication was cancelled or failed.');
       }
+      unlockedUntil = Date.now() + UNLOCK_WINDOW_MS;
+      notify();
+      return status();
+    },
+
+    async setCredentials(password) {
       if (!credentials.isValidPassword(password)) {
         throw new Error(`Password must be at least ${credentials.MIN_PASSWORD_LENGTH} characters.`);
       }
-      store.update({ username, passwordHash: credentials.hashPassword(password) });
-      // Changing credentials ends every open remote session.
+      if (status().configured && !isUnlocked()) {
+        throw new Error('Unlock the password with your Mac password before changing it.');
+      }
+      store.update({ passwordHash: credentials.hashPassword(password) });
+      unlockedUntil = 0;
+      // Changing the password ends every open remote session.
       await server.stop();
       notify();
       return status();
     },
 
     async enable() {
-      if (!status().configured) throw new Error('Set a username and password first.');
+      if (!status().configured) throw new Error('Set a password first.');
       if (server.isRunning()) return status();
       if (!(await confirmWithMacAuthentication())) throw new Error('Mac authentication was cancelled or failed.');
       await server.start(store.get().port);

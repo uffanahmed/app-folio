@@ -16,7 +16,6 @@ const defaultFolders = () => {
 };
 
 const defaults = () => ({
-  username: null,
   passwordHash: null,
   port: 8844,
   scope: { fullDisk: false, folders: defaultFolders() },
