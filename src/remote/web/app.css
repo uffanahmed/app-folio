@@ -573,15 +573,9 @@ button, input { font: inherit; color: inherit; }
   .bookmark-remove { opacity: 1; }
 }
 
-@media (max-width: 1024px) {
-  .workspace { grid-template-columns: minmax(0, 1fr); }
-  .sidebar, .sidebar-resizer { display: none; }
-  .bm-wrap { display: inline-flex; }
-  .bm-toggle { display: inline-flex; }
-}
-
 /* Bookmarks dropdown (phone and tablet only, where the sidebar is hidden). */
-.bm-wrap { display: none; position: relative; }
+.bm-toggle { display: none; }
+.bm-wrap { position: relative; }
 .bm-panel {
   position: absolute;
   top: calc(100% + 8px);
@@ -601,6 +595,12 @@ button, input { font: inherit; color: inherit; }
 .bm-panel .side-title { margin-top: 2px; }
 .bm-panel .bookmark-open { padding: 10px 8px; }
 .bm-panel .bookmark-remove { opacity: 1; width: 32px; height: 32px; }
+
+@media (max-width: 1024px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .sidebar, .sidebar-resizer { display: none; }
+  .bm-toggle { display: inline-flex; }
+}
 
 
 /* ---------- buttons, menus, dialogs ---------- */
@@ -799,28 +799,12 @@ button, input { font: inherit; color: inherit; }
   .row > :nth-child(n+3) { display: none; }
   .head-cell:nth-child(n+3) { display: none; }
   .keys { display: none; }
-  .brand { display: none; }
-
-  /* Phone toolbar: navigation and actions on the first row, the path full width below, views and tools last. */
-  .topbar {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "nav . act" "path path path" "views views tools";
-    gap: 6px 4px;
-    padding: 8px 10px;
-  }
-  .topbar > :nth-child(2) { grid-area: nav; }
-  .topbar > :nth-child(3) { grid-area: path; }
-  .topbar > :nth-child(4) { grid-area: act; }
-  .topbar > :nth-child(5) { grid-area: views; }
-  .topbar > :nth-child(6) { grid-area: tools; }
-  .topbar .nav-group, .topbar .view-switch { gap: 0; }
-  .topbar .icon-btn { min-width: 40px; min-height: 40px; }
-  .view-switch { justify-content: space-between; }
-  .view-switch .icon-btn { flex: 1; }
-
-  /* The path scrolls sideways; the fade hints that there is more to the left. */
+  .brand strong { display: none; }
+  .topbar { flex-wrap: wrap; }
+  /* The path keeps its place below the toolbar and scrolls sideways; the fade hints at content to the left. */
   .crumbs {
+    order: 3;
+    flex-basis: 100%;
     overflow-x: auto;
     padding: 2px 4px;
     -webkit-mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent);
