@@ -120,8 +120,8 @@ const render = () => {
     els.username.value = state.username || '';
   }
   els.enabled.checked = state.enabled;
-  els.enabled.disabled = !hasCredentials;
   els.enabledLabel.textContent = state.enabled ? 'On' : 'Off';
+  els.cardEnable.classList.toggle('needs-credentials', !hasCredentials);
   els.enableHint.textContent = hasCredentials
     ? 'Starting the server asks for your Mac password.'
     : 'Save a username and password first.';
@@ -151,6 +151,11 @@ els.credentialsForm.addEventListener('submit', async (event) => {
 els.enabled.addEventListener('change', async () => {
   const wantOn = els.enabled.checked;
   showText(els.enableError, '');
+  if (wantOn && !state.configured) {
+    showText(els.enableError, 'Save a username and password first.', true);
+    render();
+    return;
+  }
   try {
     state = wantOn ? await api.enableRemoteAccess() : await api.disableRemoteAccess();
   } catch (error) {
