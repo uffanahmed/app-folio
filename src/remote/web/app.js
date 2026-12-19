@@ -41,6 +41,7 @@ const ICON_PATHS = {
 
 const state = {
   roots: [],
+  places: [],
   path: '',
   entries: [],
   history: [],
@@ -227,6 +228,8 @@ async function load(target, focusName = null) {
     ]);
     if (token !== state.navToken) return;
     state.roots = rootsBody.roots;
+    state.places = rootsBody.places ?? [];
+    renderBookmarks();
     state.path = target;
     state.entries = listBody?.entries ?? [];
     const names = visible();
@@ -558,7 +561,7 @@ function previewContent(entry) {
     default:
       return h('div', { class: 'nopreview' },
         iconNode(entry.kind),
-        h('p', { text: 'No preview for this file type.' }),
+        h('p', { text: 'Preview is not available. Please download this file to preview it.' }),
         h('a', { class: 'btn primary', href: `${src}&download=1`, text: 'Download' }));
   }
 }
@@ -867,6 +870,7 @@ function addBookmarks(folders) {
   const list = readBookmarks();
   let added = 0;
   for (const folder of folders) {
+    if (state.places.some((place) => place.path === folder.path)) continue;
     if (list.some((bookmark) => bookmark.path === folder.path)) continue;
     list.push({ path: folder.path, name: folder.name });
     added += 1;
@@ -876,10 +880,14 @@ function addBookmarks(folders) {
   toast(added ? `Bookmarked ${added} folder${added === 1 ? '' : 's'}` : 'Already bookmarked');
 }
 
+// Default places are always listed and cannot be removed; saved bookmarks follow them.
 function renderBookmarks() {
-  const list = readBookmarks();
-  $('bookmark-hint').hidden = list.length > 0;
-  $('bookmarks').replaceChildren(...list.map((bookmark) => {
+  const saved = readBookmarks();
+  $('bookmark-hint').hidden = saved.length > 0;
+  const locked = state.places.map((place) => h('li', { class: 'bookmark locked', title: place.path },
+    h('button', { type: 'button', class: 'bookmark-open', onclick: () => navigate(place.path) },
+      iconNode('folder'), h('span', { class: 'label', text: place.name }))));
+  const custom = saved.map((bookmark) => {
     const remove = h('button', {
       type: 'button',
       class: 'bookmark-remove',
@@ -896,8 +904,39 @@ function renderBookmarks() {
       h('button', { type: 'button', class: 'bookmark-open', onclick: () => navigate(bookmark.path) },
         iconNode('folder'), h('span', { class: 'label', text: bookmark.name })),
       remove);
-  }));
+  });
+  $('bookmarks').replaceChildren(...locked, ...custom);
 }
+
+const SIDEBAR_WIDTH_KEY = 'folio.remote.sidebarWidth';
+const clampSidebar = (px) => Math.round(Math.min(360, Math.max(150, px)));
+
+function setSidebarWidth(px) {
+  document.documentElement.style.setProperty('--sidebar-width', `${clampSidebar(px)}px`);
+}
+
+function initSidebarResize() {
+  const saved = Number(localStorage.getItem(SIDEBAR_WIDTH_KEY));
+  if (saved) setSidebarWidth(saved);
+  const handle = $('sidebar-resizer');
+  const sidebar = $('sidebar');
+  handle.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    const left = sidebar.getBoundingClientRect().left;
+    handle.setPointerCapture(event.pointerId);
+    handle.classList.add('dragging');
+    const move = (moveEvent) => setSidebarWidth(moveEvent.clientX - left);
+    const up = () => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', up);
+      handle.classList.remove('dragging');
+      localStorage.setItem(SIDEBAR_WIDTH_KEY, String(Math.round(sidebar.getBoundingClientRect().width)));
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up);
+  });
+}
+
 
 /* ---------- drag and drop ---------- */
 
@@ -1035,6 +1074,7 @@ function onContextMenu(event) {
 
 function setIcons() {
   const named = {
+    'btn-upload': 'upload',
     'btn-back': 'back',
     'btn-forward': 'forward',
     'btn-up': 'up',
@@ -1081,6 +1121,7 @@ function bindEvents() {
   document.addEventListener('scroll', closeMenu, true);
   window.addEventListener('resize', closeMenu);
   setupDrops();
+  initSidebarResize();
   renderBookmarks();
   $('login-form').addEventListener('submit', async (event) => {
     event.preventDefault();

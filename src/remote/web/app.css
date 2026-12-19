@@ -483,9 +483,26 @@ button, input { font: inherit; color: inherit; }
 
 .workspace {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-width, 200px) 6px minmax(0, 1fr);
   min-height: 0;
 }
+.sidebar-resizer {
+  cursor: col-resize;
+  position: relative;
+  touch-action: none;
+}
+.sidebar-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 2px;
+  background: transparent;
+  transition: background 0.15s;
+}
+.sidebar-resizer:hover::after, .sidebar-resizer.dragging::after { background: var(--accent); }
+.bookmark.locked .bookmark-open { opacity: 0.9; }
 .sidebar {
   min-height: 0;
   overflow-y: auto;
@@ -541,6 +558,7 @@ button, input { font: inherit; color: inherit; }
 
 @media (max-width: 760px) {
   .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .sidebar-resizer { display: none; }
   .sidebar {
     display: flex;
     align-items: center;

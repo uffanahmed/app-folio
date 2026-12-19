@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
+const os = require('node:os');
 const path = require('node:path');
 const https = require('node:https');
 const crypto = require('node:crypto');
@@ -280,7 +281,15 @@ function createRemoteServer(deps) {
       const roots = scope.fullDisk
         ? [{ name: 'Macintosh HD', path: path.sep }]
         : enabledRoots(scope).map((root) => ({ name: path.basename(root) || root, path: root }));
-      return sendJson(res, 200, { roots });
+      const home = os.homedir();
+      const places = [
+        { name: 'Applications', path: '/Applications' },
+        { name: 'Downloads', path: path.join(home, 'Downloads') },
+        { name: 'Desktop', path: path.join(home, 'Desktop') },
+        { name: 'Documents', path: path.join(home, 'Documents') },
+        { name: path.basename(home), path: home },
+      ];
+      return sendJson(res, 200, { roots, places });
     }
     if (url.pathname === '/api/list') {
       const dir = await authorizedPath(url.searchParams.get('path'));

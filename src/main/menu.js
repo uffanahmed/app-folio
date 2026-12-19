@@ -47,6 +47,7 @@ function buildAppMenu({ settings, windows }) {
       { label: 'About Folio', click: () => windows.openAboutWindow() },
       { type: 'separator' },
       { label: 'Settings…', accelerator: 'CmdOrCtrl+,', click: () => windows.openSettingsWindow() },
+      { label: 'Remote Access…', click: () => windows.openRemoteWindow() },
       ...(isMac
         ? [
             { type: 'separator' },

@@ -41,6 +41,9 @@ const bindToolbar = () => {
   el.refresh.addEventListener('click', refresh);
   el.hidden.addEventListener('click', toggleHidden);
   el.remoteButton.addEventListener('click', () => api.openRemoteAccess());
+  const showRemoteState = (status) => el.remoteButton.classList.toggle('remote-live', Boolean(status?.enabled));
+  api.onRemoteChanged(showRemoteState);
+  api.remoteStatus().then(showRemoteState);
   el.copyButton.addEventListener('click', () => runAction('copy'));
   el.cutButton.addEventListener('click', () => runAction('cut'));
   el.duplicateButton.addEventListener('click', () => runAction('duplicate'));

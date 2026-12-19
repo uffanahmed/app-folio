@@ -67,6 +67,9 @@ const getActiveMainWindow = () => {
 
 const showWhenReady = (win) => win.once('ready-to-show', () => win.show());
 
+// Settings and Remote Access stay above the explorer windows until they are closed.
+const keepFloating = (win) => win.setAlwaysOnTop(true, 'floating');
+
 function openSettingsWindow() {
   if (settingsWindow) {
     settingsWindow.show();
@@ -89,6 +92,7 @@ function openSettingsWindow() {
   });
   win.loadURL('app://renderer/settings.html');
   openLinksExternally(win);
+  keepFloating(win);
   showWhenReady(win);
   win.on('closed', () => {
     settingsWindow = null;
@@ -119,6 +123,7 @@ function openRemoteWindow() {
   });
   win.loadURL('app://renderer/remote.html');
   openLinksExternally(win);
+  keepFloating(win);
   showWhenReady(win);
   win.on('closed', () => {
     remoteWindow = null;
