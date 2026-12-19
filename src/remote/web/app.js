@@ -1268,7 +1268,7 @@ function bindEvents() {
     if (event.target.closest?.('.bookmark-open')) toggleBookmarks(false);
   });
   document.addEventListener('pointerdown', (event) => {
-    if (!event.target.closest?.('.bm-wrap')) toggleBookmarks(false);
+    if (!event.target.closest?.('.bm-wrap, #bm-panel')) toggleBookmarks(false);
   }, true);
   bindTouchMenu();
   for (const id of ['file-input', 'folder-input']) {
