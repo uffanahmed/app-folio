@@ -1327,6 +1327,14 @@ function bindEvents() {
   document.addEventListener('pointerdown', (event) => {
     if (!event.target.closest?.('.ctx-menu')) closeMenu();
   }, true);
+  // A press on empty space, anywhere outside the items, clears the selection. Modifier clicks and form controls keep it.
+  document.addEventListener('pointerdown', (event) => {
+    if ($('app').hidden || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (event.target.closest?.('[data-path], .ctx-menu, #dialog, #upload-panel, input, textarea, select')) return;
+    if (!state.selected.size) return;
+    state.selected = new Set();
+    markFocus();
+  });
   document.addEventListener('scroll', closeMenu, true);
   window.addEventListener('resize', closeMenu);
   setupDrops();
