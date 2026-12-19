@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self'; script-src 'self'"
+    />
+    <title>Remote Access</title>
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="remote.css" />
+  </head>
+  <body>
+    <main class="remote">
+      <header class="remote-head">
+        <span class="remote-head-icon" data-icon="cloud"></span>
+        <div>
+          <h1>Remote Access</h1>
+          <p class="lead">Browse your Mac's files from any device on the same network.</p>
+        </div>
+      </header>
+
+      <section class="card" id="card-credentials">
+        <h2>1. Login credentials</h2>
+        <p class="hint">These are required by the browser login. Anyone who has them can open the files you allow.</p>
+        <form id="credentials-form" autocomplete="off" class="stack">
+          <label class="field">
+            <span>Username</span>
+            <input id="remote-username" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. folio" />
+          </label>
+          <label class="field">
+            <span>Password <em>(min 8 characters)</em></span>
+            <input id="remote-password" type="password" autocomplete="new-password" />
+          </label>
+          <div class="row end">
+            <span class="status-text" id="credentials-status" role="status"></span>
+            <button type="submit" class="btn primary" id="btn-save-credentials">Save credentials</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card danger" id="card-enable">
+        <div class="warning" role="alert">
+          <span class="warning-icon" data-icon="alert"></span>
+          <p>
+            <strong>Security warning.</strong> Anyone with this username and password can read, download and change every
+            file inside the folders you allow below, from any device on your network. Only turn this on in a trusted network.
+          </p>
+        </div>
+        <div class="row between">
+          <div>
+            <h2>2. Turn on Remote Access</h2>
+            <p class="hint" id="enable-hint">Starting the server asks for your Mac password.</p>
+          </div>
+          <label class="switch">
+            <input id="remote-enabled" type="checkbox" />
+            <span class="slider" aria-hidden="true"></span>
+            <span class="switch-label" id="remote-enabled-label">Off</span>
+          </label>
+        </div>
+        <div class="urls" id="remote-urls" hidden></div>
+        <p class="status-text error" id="enable-error" role="alert" hidden></p>
+      </section>
+
+      <section class="card" id="card-scope">
+        <h2>3. Shared locations</h2>
+        <label class="check full-disk">
+          <input id="scope-full-disk" type="checkbox" />
+          <span>
+            <strong>Full disk access</strong>
+            <small>Share everything on this Mac, not just the folders below.</small>
+          </span>
+        </label>
+        <ul class="folder-list" id="folder-list" aria-label="Shared folders"></ul>
+        <div class="row">
+          <button type="button" class="btn" id="btn-add-folder">
+            <span data-icon="plus"></span>Add folder
+          </button>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="js/remote.js"></script>
+  </body>
+</html>

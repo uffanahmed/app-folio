@@ -26,6 +26,7 @@ export const el = {
   trashButton: document.getElementById('btn-trash'),
   revealButton: document.getElementById('btn-reveal'),
   infoButton: document.getElementById('btn-info'),
+  remoteButton: document.getElementById('btn-remote'),
   searchButton: document.getElementById('btn-search'),
   tabbar: document.getElementById('tabbar'),
   tabs: document.getElementById('tabs'),

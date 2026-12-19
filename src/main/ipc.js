@@ -226,6 +226,15 @@ function registerAppIpc({ settingsStore, iconSets, windows }) {
   }));
 
   ipcMain.on('window:open-settings', () => windows.openSettingsWindow());
+  ipcMain.on('window:open-remote', () => windows.openRemoteWindow());
+}
+
+function registerRemoteIpc({ remoteService }) {
+  ipcMain.handle('remote:status', () => remoteService.status());
+  ipcMain.handle('remote:set-credentials', (_event, username, password) => remoteService.setCredentials(username, password));
+  ipcMain.handle('remote:enable', () => remoteService.enable());
+  ipcMain.handle('remote:disable', () => remoteService.disable());
+  ipcMain.handle('remote:update-scope', (_event, scope) => remoteService.updateScope(scope));
 }
 
 // Maps the range choices in Settings to an age window in milliseconds. "all" removes everything.
@@ -271,6 +280,7 @@ function registerIpc(services) {
   registerAppIpc(services);
   registerPlacesIpc(services);
   registerPreviewCacheIpc(services);
+  registerRemoteIpc(services);
 }
 
 module.exports = { registerIpc };

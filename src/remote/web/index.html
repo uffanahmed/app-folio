@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Folio Remote</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <div class="backdrop" aria-hidden="true"><span></span><span></span><span></span></div>
+
+    <section id="login" class="login" hidden>
+      <form id="login-form" class="login-card" autocomplete="on">
+        <div class="login-mark" id="login-mark" aria-hidden="true"></div>
+        <h1>Folio Remote</h1>
+        <p class="muted">Sign in with the username and password you set on your Mac.</p>
+        <label class="field">
+          <span>Username</span>
+          <input id="login-user" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input id="login-pass" name="password" type="password" autocomplete="current-password" required />
+        </label>
+        <button id="login-btn" class="primary wide" type="submit">Sign in</button>
+        <p id="login-error" class="error" role="alert"></p>
+      </form>
+    </section>
+
+    <div id="app" class="app" hidden>
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" id="brand-mark" aria-hidden="true"></span>
+          <strong>Folio</strong>
+        </div>
+        <div class="nav-group">
+          <button id="btn-back" class="icon-btn" title="Back (⌥← or Backspace)" aria-label="Back"></button>
+          <button id="btn-forward" class="icon-btn" title="Forward (⌥→)" aria-label="Forward"></button>
+          <button id="btn-up" class="icon-btn" title="Enclosing folder (⌫)" aria-label="Enclosing folder"></button>
+          <button id="btn-home" class="icon-btn" title="Shared locations" aria-label="Shared locations"></button>
+        </div>
+        <nav class="crumbs" id="crumbs" aria-label="Current path"></nav>
+        <div class="view-switch" role="tablist" aria-label="View mode">
+          <button data-view="list" role="tab" class="icon-btn" title="List" aria-label="List view"></button>
+          <button data-view="icons" role="tab" class="icon-btn" title="Icons" aria-label="Icon view"></button>
+          <button data-view="thumbnails" role="tab" class="icon-btn" title="Thumbnails" aria-label="Thumbnail view"></button>
+          <button data-view="columns" role="tab" class="icon-btn" title="Columns" aria-label="Column view"></button>
+        </div>
+        <div class="nav-group">
+          <button id="btn-refresh" class="icon-btn" title="Refresh (R)" aria-label="Refresh"></button>
+          <button id="btn-logout" class="icon-btn" title="Sign out" aria-label="Sign out"></button>
+        </div>
+      </header>
+
+      <main class="stage">
+        <p id="status" class="status" role="status" hidden></p>
+        <div id="view" class="view" aria-label="Files"></div>
+      </main>
+
+      <footer class="statusbar">
+        <span id="count"></span>
+        <span class="keys">↑ ↓ ← → move · Enter open · ⌫ up · Space preview</span>
+      </footer>
+    </div>
+
+    <div id="preview" class="preview" hidden>
+      <div class="preview-backdrop" data-close></div>
+      <div class="preview-card" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+        <header class="preview-head">
+          <span id="preview-title" class="preview-title"></span>
+          <a id="preview-download" class="icon-btn" title="Download" aria-label="Download"></a>
+          <button id="preview-close" class="icon-btn" title="Close (Esc)" aria-label="Close preview" data-close></button>
+        </header>
+        <div id="preview-body" class="preview-body"></div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

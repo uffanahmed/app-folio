@@ -10,6 +10,7 @@ const { loadIconSets, ensureUserIconDir } = require('./icon-sets');
 const { buildAppMenu } = require('./menu');
 const { registerIpc } = require('./ipc');
 const windows = require('./windows');
+const { createRemoteService } = require('./remote-service');
 
 // Set before anything reads userData, so settings live in ~/Library/Application Support/Folio.
 app.setName('Folio');
@@ -68,7 +69,10 @@ app.whenReady().then(() => {
     windows.broadcast('settings:changed', settings);
   });
 
-  registerIpc({ settingsStore, iconSets: createIconSetsService(), favoritesStore, windows });
+  const remoteService = createRemoteService({ userDataDir: app.getPath('userData'), windows });
+  app.on('before-quit', () => remoteService.shutdown());
+
+  registerIpc({ settingsStore, iconSets: createIconSetsService(), favoritesStore, windows, remoteService });
   refreshMenu();
   windows.createMainWindow();
 

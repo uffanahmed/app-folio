@@ -40,6 +40,7 @@ const bindToolbar = () => {
   el.editPathButton.addEventListener('click', startEditing);
   el.refresh.addEventListener('click', refresh);
   el.hidden.addEventListener('click', toggleHidden);
+  el.remoteButton.addEventListener('click', () => api.openRemoteAccess());
   el.copyButton.addEventListener('click', () => runAction('copy'));
   el.cutButton.addEventListener('click', () => runAction('cut'));
   el.duplicateButton.addEventListener('click', () => runAction('duplicate'));

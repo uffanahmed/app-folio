@@ -8,6 +8,7 @@ const mainWindows = new Set();
 let lastMainWindow = null;
 let settingsWindow = null;
 let aboutWindow = null;
+let remoteWindow = null;
 
 const backgroundColor = () => (nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#f5f5f7');
 
@@ -96,6 +97,36 @@ function openSettingsWindow() {
   return win;
 }
 
+function openRemoteWindow() {
+  if (remoteWindow) {
+    remoteWindow.show();
+    remoteWindow.focus();
+    return remoteWindow;
+  }
+  const win = new BrowserWindow({
+    width: 620,
+    height: 640,
+    minWidth: 560,
+    minHeight: 520,
+    title: 'Remote Access',
+    titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { x: 16, y: 18 },
+    minimizable: false,
+    fullscreenable: false,
+    show: false,
+    backgroundColor: backgroundColor(),
+    webPreferences: webPreferences(),
+  });
+  win.loadURL('app://renderer/remote.html');
+  openLinksExternally(win);
+  showWhenReady(win);
+  win.on('closed', () => {
+    remoteWindow = null;
+  });
+  remoteWindow = win;
+  return win;
+}
+
 function openAboutWindow() {
   if (aboutWindow) {
     aboutWindow.show();
@@ -138,6 +169,7 @@ module.exports = {
   createMainWindow,
   openSettingsWindow,
   openAboutWindow,
+  openRemoteWindow,
   getActiveMainWindow,
   isMainWindow,
   broadcast,
