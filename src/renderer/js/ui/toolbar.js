@@ -1,6 +1,7 @@
 import { el } from '../dom.js';
 import { state } from '../state.js';
 import { parentOf } from '../utils/format.js';
+import { virtualTitle } from '../utils/virtual-views.js';
 import { isViewEnabled, isToolEnabled } from '../settings.js';
 import { updateSidebarActive } from './sidebar.js';
 import { renderBreadcrumb } from './breadcrumb.js';
@@ -17,7 +18,7 @@ export const updateSelectionTools = () => {
 };
 
 export const renderToolbar = () => {
-  el.folderTitle.textContent = state.search?.virtual === 'recents' ? 'Recents' : state.path.split('/').pop() || '/';
+  el.folderTitle.textContent = virtualTitle(state.search?.virtual) ?? (state.path.split('/').pop() || '/');
   if (!el.pathbar.classList.contains('editing')) renderBreadcrumb();
   el.back.disabled = state.historyIndex <= 0;
   el.forward.disabled = state.historyIndex >= state.history.length - 1;

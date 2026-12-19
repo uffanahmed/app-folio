@@ -72,36 +72,43 @@ const validateName = (value) => {
   return name;
 };
 
+// Bump when default locations are added. Each default carries `addedIn`, so existing
+// users receive only the defaults newer than their stored version.
+const DEFAULT_SEED_VERSION = 2;
+
 function createFavoritesStore(filePath) {
   let groups = [];
-  let seeded = false;
+  let seedVersion = 0;
 
   const save = () => {
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     const tempPath = `${filePath}.tmp`;
-    fs.writeFileSync(tempPath, JSON.stringify({ seeded, groups }, null, 2));
+    fs.writeFileSync(tempPath, JSON.stringify({ seedVersion, groups }, null, 2));
     fs.renameSync(tempPath, filePath);
   };
 
   const load = () => {
     try {
       const raw = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-      seeded = raw.seeded === true;
+      // Files written before seedVersion existed used `seeded: true` for version 1.
+      if (Number.isInteger(raw.seedVersion)) seedVersion = raw.seedVersion;
+      else seedVersion = raw.seeded === true ? 1 : 0;
       groups = Array.isArray(raw.groups) ? raw.groups.map(normalizeNode).filter(Boolean) : [];
     } catch (error) {
       if (error.code !== 'ENOENT') console.error(`Could not read favorites from ${filePath}:`, error.message);
       groups = [];
-      seeded = false;
+      seedVersion = 0;
     }
     return clone(groups);
   };
 
-  // One-time import of the default locations so they behave like any other favorite.
+  // Imports default locations newer than the stored seed version. Paths already present
+  // are skipped, and defaults the user deleted are not re-added for older versions.
   const seedDefaults = (items) => {
-    if (seeded) return;
-    const known = new Set();
+    if (seedVersion >= DEFAULT_SEED_VERSION) return;
+    const known = new Set(groups.filter((node) => node.type === 'favorite').map((node) => node.path));
     const defaults = items
-      .filter((item) => !known.has(item.path) && known.add(item.path))
+      .filter((item) => (item.addedIn ?? 1) > seedVersion && !known.has(item.path) && known.add(item.path))
       .map((item) => ({
         id: randomUUID(),
         type: 'favorite',
@@ -111,7 +118,7 @@ function createFavoritesStore(filePath) {
         builtin: true,
       }));
     groups = [...defaults, ...groups];
-    seeded = true;
+    seedVersion = DEFAULT_SEED_VERSION;
     save();
   };
 

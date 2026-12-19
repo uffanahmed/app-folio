@@ -74,6 +74,31 @@ async function listLocations() {
 
 const isRecentCandidate = (filePath) => !/\/\.|\/Library\//.test(filePath);
 
+// Finder's standard tags. Only these names are accepted, so they are safe to put in a Spotlight query.
+const TAG_NAMES = ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Gray'];
+const TAG_LIMIT = 500;
+
+// Builds the file-list row for a path; returns null when it is missing or a skipped folder.
+const statEntry = async (filePath, accessedMs, { includeDirectories = false } = {}) => {
+  try {
+    const stats = await fsp.stat(filePath);
+    if (stats.isDirectory() && !includeDirectories) return null;
+    return {
+      name: path.basename(filePath),
+      path: filePath,
+      isDirectory: stats.isDirectory(),
+      isSymlink: false,
+      size: stats.size,
+      modifiedMs: stats.mtimeMs,
+      createdMs: stats.birthtimeMs,
+      accessedMs: accessedMs || stats.atimeMs,
+      extension: stats.isDirectory() ? '' : path.extname(filePath).slice(1).toLowerCase(),
+    };
+  } catch {
+    return null;
+  }
+};
+
 // "2024-05-01 10:00:00 +0000" -> epoch ms
 const parseSpotlightDate = (text) => {
   const match = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) ([+-]\d\d)(\d\d)$/.exec(text.trim());
@@ -100,27 +125,16 @@ async function listRecents() {
     if ((byPath.get(item.path) ?? -1) < item.usedMs) byPath.set(item.path, item.usedMs);
   });
   const newest = [...byPath].sort((a, b) => b[1] - a[1]).slice(0, RECENT_LIMIT);
-  const entries = await Promise.all(
-    newest.map(async ([filePath, usedMs]) => {
-      try {
-        const stats = await fsp.stat(filePath);
-        if (stats.isDirectory()) return null;
-        return {
-          name: path.basename(filePath),
-          path: filePath,
-          isDirectory: false,
-          isSymlink: false,
-          size: stats.size,
-          modifiedMs: stats.mtimeMs,
-          createdMs: stats.birthtimeMs,
-          accessedMs: usedMs || stats.atimeMs,
-          extension: path.extname(filePath).slice(1).toLowerCase(),
-        };
-      } catch {
-        return null;
-      }
-    }),
-  );
+  const entries = await Promise.all(newest.map(([filePath, usedMs]) => statEntry(filePath, usedMs)));
+  return entries.filter(Boolean);
+}
+
+// Files and folders carrying a Finder tag, searched across the home folder.
+async function listTagged(tag) {
+  if (!TAG_NAMES.includes(tag)) throw new Error(`Unknown tag “${tag}”.`);
+  const output = await run('mdfind', ['-onlyin', os.homedir(), `kMDItemUserTags == "${tag}"`]);
+  const filePaths = output.split('\n').filter((line) => line && isRecentCandidate(line)).slice(0, TAG_LIMIT);
+  const entries = await Promise.all(filePaths.map((filePath) => statEntry(filePath, 0, { includeDirectories: true })));
   return entries.filter(Boolean);
 }
 
@@ -156,4 +170,14 @@ function watchVolumes(onChange) {
   }
 }
 
-module.exports = { parseSpotlightDate, listLocations, listRecents, sharedFolder, rememberOpened, ejectVolume, watchVolumes };
+module.exports = {
+  parseSpotlightDate,
+  listLocations,
+  listRecents,
+  listTagged,
+  TAG_NAMES,
+  sharedFolder,
+  rememberOpened,
+  ejectVolume,
+  watchVolumes,
+};

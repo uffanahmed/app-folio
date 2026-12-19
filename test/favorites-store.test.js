@@ -95,3 +95,19 @@ test('favorites store seeds defaults once as movable favorites', () => {
   nodes.moveNode(nodes.getGroups()[0].id, nodes.getGroups()[1].id);
   assert.equal(nodes.getGroups()[0].children[0].name, 'Home');
 });
+
+test('favorites store adds only new defaults to a v1 store and keeps deleted ones removed', async () => {
+  await fs.writeFile(filePath, JSON.stringify({ seeded: true, groups: [] }));
+  const upgraded = createFavoritesStore(filePath);
+  upgraded.load();
+  upgraded.seedDefaults([
+    { name: 'Home', path: '/Users/me', addedIn: 1 },
+    { name: 'Applications', path: '/Applications', addedIn: 2 },
+  ]);
+
+  assert.deepEqual(upgraded.getGroups().map((n) => n.name), ['Applications']);
+  const reloaded = createFavoritesStore(filePath);
+  reloaded.load();
+  reloaded.seedDefaults([{ name: 'Applications', path: '/Applications', addedIn: 2 }]);
+  assert.equal(reloaded.getGroups().length, 1);
+});

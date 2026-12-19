@@ -10,11 +10,22 @@ import { renderToolbar } from './toolbar.js';
 import { updateSidebarActive } from './sidebar.js';
 import { leaveSearchResults } from '../utils/search-state.js';
 import { closeSearchPanel } from './search.js';
+import { tagVirtualId, virtualTitle } from '../utils/virtual-views.js';
 
 let navigateTo = null;
 let renderToken = 0;
 
-const createPlaceItem = ({ name, icon, path, place }) => {
+const TAG_COLORS = {
+  Red: '#ff453a',
+  Orange: '#ff9f0a',
+  Yellow: '#ffd60a',
+  Green: '#32d74b',
+  Blue: '#0a84ff',
+  Purple: '#bf5af2',
+  Gray: '#8e8e93',
+};
+
+const createPlaceItem = ({ name, icon, color, path, place }) => {
   const li = document.createElement('li');
   li.title = path ?? name;
   if (place) li.dataset.place = place;
@@ -25,7 +36,14 @@ const createPlaceItem = ({ name, icon, path, place }) => {
   }
   const iconNode = document.createElement('span');
   iconNode.className = 'side-icon';
-  iconNode.innerHTML = svg(icon);
+  if (color) {
+    const dot = document.createElement('span');
+    dot.className = 'tag-dot';
+    dot.style.setProperty('--tag-color', color);
+    iconNode.append(dot);
+  } else {
+    iconNode.innerHTML = svg(icon);
+  }
   const label = document.createElement('span');
   label.className = 'side-label';
   label.textContent = name;
@@ -61,23 +79,24 @@ const createEjectButton = (location) => {
   return btn;
 };
 
-// Shows recently used files as a virtual folder, reusing the search-results list.
-export const showRecents = async () => {
-  if (state.search?.virtual === 'recents') return;
+// Shows a generated file list (Recents, a tag) as a virtual folder, reusing the search-results list.
+const showVirtual = async (virtual, load, { sortKey, sortDesc }) => {
+  if (state.search?.virtual === virtual) return;
   await closeSearchPanel();
   leaveSearchResults();
-  const id = `recents:${Date.now()}`;
+  const id = `${virtual}:${Date.now()}`;
+  const title = virtualTitle(virtual);
   state.search = {
     id,
-    virtual: 'recents',
+    virtual,
     root: state.path,
     running: true,
     savedView: { mode: state.viewMode, thumbSize: state.thumbSize, sortKey: state.sortKey, sortDesc: state.sortDesc, groupKey: state.groupKey },
   };
   Object.assign(state, {
     viewMode: 'list',
-    sortKey: 'accessedMs',
-    sortDesc: true,
+    sortKey,
+    sortDesc,
     groupKey: 'none',
     entries: [],
     byPath: new Map(),
@@ -88,18 +107,24 @@ export const showRecents = async () => {
   renderToolbar();
   renderList();
   try {
-    const entries = await api.recents();
+    const entries = await load();
     if (state.search?.id !== id) return;
     state.entries = entries;
     state.byPath = new Map(entries.map((entry) => [entry.path, entry]));
   } catch (error) {
     if (state.search?.id !== id) return;
-    setStatus(`Could not load Recents: ${error.message}`, true);
+    setStatus(`Could not load ${title}: ${error.message}`, true);
   }
   state.search.running = false;
   renderToolbar();
   renderList();
 };
+
+export const showRecents = () =>
+  showVirtual('recents', () => api.recents(), { sortKey: 'accessedMs', sortDesc: true });
+
+export const showTag = (tag) =>
+  showVirtual(tagVirtualId(tag), () => api.tagged(tag), { sortKey: 'name', sortDesc: false });
 
 const renderPlaces = async () => {
   const shared = await api.sharedFolder().catch(() => null);
@@ -107,6 +132,15 @@ const renderPlaces = async () => {
   if (shared) items.push(createPlaceItem({ name: 'Shared', icon: 'shared', path: shared }));
   items[0].addEventListener('click', () => void showRecents());
   el.places.replaceChildren(...items);
+};
+
+// Finder's standard tags; each opens the files and folders carrying that tag.
+const renderTags = () => {
+  el.tags.replaceChildren(...Object.keys(TAG_COLORS).map((tag) => {
+    const li = createPlaceItem({ name: tag, color: TAG_COLORS[tag], place: tagVirtualId(tag) });
+    li.addEventListener('click', () => void showTag(tag));
+    return li;
+  }));
 };
 
 export const renderLocations = async () => {
@@ -123,6 +157,7 @@ export const renderLocations = async () => {
 
 export const initPlaces = (navigate) => {
   navigateTo = navigate;
+  renderTags();
   void renderPlaces().then(updateSidebarActive);
   void renderLocations();
   api.onPlacesChanged(() => void renderLocations());

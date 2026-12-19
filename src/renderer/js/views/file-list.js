@@ -2,6 +2,7 @@ import { el } from '../dom.js';
 import { state, sortOptions } from '../state.js';
 import { visibleListColumns } from './list-columns.js';
 import { isInside } from '../utils/format.js';
+import { virtualTitle } from '../utils/virtual-views.js';
 import { arrangeEntries, flattenGroups } from '../utils/sort.js';
 import { updateStatusBar } from '../ui/status.js';
 import { svg } from '../ui/icons.js';
@@ -144,7 +145,9 @@ const addSearchLocation = (li, entry) => {
 
 const emptyMessage = () => {
   if (!state.search) return 'This folder is empty.';
+  const title = virtualTitle(state.search.virtual);
   if (state.search.virtual === 'recents') return state.search.running ? 'Loading Recents…' : 'No recent files.';
+  if (title) return state.search.running ? `Loading “${title}”…` : `No items tagged “${title}”.`;
   return state.search.running ? 'Searching…' : 'No matching items.';
 };
 

@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld('folio', {
   onSearchBatch: (callback) => subscribe('search:batch', callback),
   locations: () => ipcRenderer.invoke('places:locations'),
   recents: () => ipcRenderer.invoke('places:recents'),
+  tagged: (tag) => ipcRenderer.invoke('places:tagged', tag),
   sharedFolder: () => ipcRenderer.invoke('places:shared'),
   ejectVolume: (mountPath) => ipcRenderer.invoke('places:eject', mountPath),
   onPlacesChanged: (callback) => subscribe('places:changed', callback),

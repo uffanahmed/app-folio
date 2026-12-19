@@ -41,6 +41,7 @@ export const el = {
   favorites: document.getElementById('favorites'),
   places: document.getElementById('places'),
   locations: document.getElementById('locations'),
+  tags: document.getElementById('tags'),
   content: document.getElementById('content'),
   listHeader: document.getElementById('list-header'),
   list: document.getElementById('file-list'),

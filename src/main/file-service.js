@@ -4,11 +4,13 @@ const os = require('node:os');
 
 const FAVORITE_FOLDERS = ['Desktop', 'Documents', 'Downloads', 'Pictures', 'Music', 'Movies'];
 
+// `addedIn` is the favorites seed version that introduced the default (see favorites-store.js).
 function getFavorites() {
   const home = os.homedir();
   return [
-    { name: 'Home', path: home },
-    ...FAVORITE_FOLDERS.map((name) => ({ name, path: path.join(home, name) })),
+    { name: 'Home', path: home, addedIn: 1 },
+    ...FAVORITE_FOLDERS.map((name) => ({ name, path: path.join(home, name), addedIn: 1 })),
+    { name: 'Applications', path: '/Applications', addedIn: 2 },
   ];
 }
 

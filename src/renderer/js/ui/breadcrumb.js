@@ -1,6 +1,7 @@
 import { el } from '../dom.js';
 import { state } from '../state.js';
 import { svg } from './icons.js';
+import { virtualTitle } from '../utils/virtual-views.js';
 
 // "/Users/me" -> [{ name: '/', path: '/' }, { name: 'Users', path: '/Users' }, { name: 'me', path: '/Users/me' }]
 const crumbsFor = (dirPath) => {
@@ -11,11 +12,9 @@ const crumbsFor = (dirPath) => {
   ];
 };
 
-const VIRTUAL_NAMES = { recents: 'Recents' };
-
 export const renderBreadcrumb = () => {
   const virtual = state.search?.virtual;
-  const crumbs = virtual ? [{ name: VIRTUAL_NAMES[virtual] ?? virtual, path: '' }] : crumbsFor(state.path);
+  const crumbs = virtual ? [{ name: virtualTitle(virtual) ?? virtual, path: '' }] : crumbsFor(state.path);
   const nodes = [];
   crumbs.forEach((crumb, i) => {
     if (i > 0) {

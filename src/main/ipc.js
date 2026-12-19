@@ -259,6 +259,7 @@ function registerPreviewCacheIpc({ windows }) {
 function registerPlacesIpc({ windows }) {
   ipcMain.handle('places:locations', () => places.listLocations());
   ipcMain.handle('places:recents', () => places.listRecents());
+  ipcMain.handle('places:tagged', (_event, tag) => places.listTagged(tag));
   ipcMain.handle('places:shared', () => places.sharedFolder());
   ipcMain.handle('places:eject', (_event, mountPath) => places.ejectVolume(mountPath));
   places.watchVolumes(() => windows.broadcast('places:changed'));

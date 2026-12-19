@@ -2273,8 +2273,20 @@ html.resizing-column * {
   margin-bottom: 14px;
 }
 
-.sidebar-locations-heading {
+.sidebar-locations-heading,
+.sidebar-tags-heading {
   margin-top: 16px;
+}
+
+.tag-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tag-color);
+}
+
+.side-icon > .tag-dot {
+  margin: 8.5px;
 }
 
 .side-eject {

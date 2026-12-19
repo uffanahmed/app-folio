@@ -16,6 +16,7 @@ const ICON_FOR_FAVORITE = {
   Pictures: 'picture',
   Music: 'music',
   Movies: 'movie',
+  Applications: 'apps',
 };
 const collapsedGroups = new Set();
 let selectFavorite = null;
