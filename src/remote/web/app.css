@@ -794,14 +794,9 @@ button, input { font: inherit; color: inherit; }
   .sidebar { width: 200px; }
 }
 
-@media (max-width: 760px) {
-  .row { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
-  .row > :nth-child(n+3) { display: none; }
-  .head-cell:nth-child(n+3) { display: none; }
-  .keys { display: none; }
-  .brand strong { display: none; }
+/* Narrow windows (tablet, phone, small Windows browser windows): the path sits on its own full-width row under the toolbar and scrolls sideways. */
+@media (max-width: 1024px) {
   .topbar { flex-wrap: wrap; }
-  /* The path keeps its place below the toolbar and scrolls sideways; the fade hints at content to the left. */
   .crumbs {
     order: 3;
     flex-basis: 100%;
@@ -811,6 +806,14 @@ button, input { font: inherit; color: inherit; }
     mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent);
   }
   .crumb { white-space: nowrap; flex: none; }
+}
+
+@media (max-width: 760px) {
+  .row { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
+  .row > :nth-child(n+3) { display: none; }
+  .head-cell:nth-child(n+3) { display: none; }
+  .keys { display: none; }
+  .brand strong { display: none; }
 }
 
 
