@@ -3,14 +3,20 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const https = require('node:https');
 const crypto = require('node:crypto');
-const { isPathAllowed, enabledRoots } = require('./access-rules');
+const { spawn } = require('node:child_process');
+const { pipeline } = require('node:stream/promises');
+const { isPathAllowed, enabledRoots, isShareRoot } = require('./access-rules');
 const { listDirectory, parseRange, mimeOf } = require('./browse');
+const { splitRelativeName, openAvailableFile, transferEntry, describeEntry, isSameOrInside } = require('./files');
 
 const SESSION_COOKIE = 'folio_session';
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const MAX_FAILED_LOGINS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000;
 const MAX_BODY_BYTES = 4096;
+const MAX_ACTION_BYTES = 256 * 1024;
+const MAX_ACTION_ITEMS = 500;
+const ZIP_BIN = '/usr/bin/zip';
 const ASSET_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 const SECURITY_HEADERS = {
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'",
@@ -33,6 +39,7 @@ class HttpError extends Error {
 //   verifyLogin     async (password) => boolean
 //   getTls          async () => { cert, key }
 //   getAddresses    () => string[] of LAN IPv4 addresses
+//   trashItem       async (absolutePath) => void, moves to the Mac Trash
 function createRemoteServer(deps) {
   const sessions = new Map(); // token -> expiresAt
   const failures = new Map(); // ip -> { count, lockedUntil }
@@ -50,13 +57,13 @@ function createRemoteServer(deps) {
     return match[1];
   };
 
-  const readJson = (req) =>
+  const readJson = (req, limit = MAX_BODY_BYTES) =>
     new Promise((resolve, reject) => {
       let size = 0;
       const chunks = [];
       req.on('data', (chunk) => {
         size += chunk.length;
-        if (size > MAX_BODY_BYTES) {
+        if (size > limit) {
           reject(new HttpError(413, 'Request too large'));
           req.destroy();
           return;
@@ -126,6 +133,108 @@ function createRemoteServer(deps) {
     fs.createReadStream(filePath, range ?? undefined).on('error', () => res.destroy()).pipe(res);
   }
 
+  // Resolves a browser-supplied entry path without following a symlink in its last segment, and returns the absolute path to act on.
+  async function resolveEntry(rawPath) {
+    if (typeof rawPath !== 'string' || !path.isAbsolute(rawPath)) throw new HttpError(400, 'Path must be absolute');
+    const base = path.basename(rawPath);
+    if (!base || base === '.' || base === '..') throw new HttpError(400, 'Invalid path');
+    const parent = await authorizedPath(path.dirname(rawPath));
+    const entry = path.join(parent, base);
+    await fsp.lstat(entry).catch(() => {
+      throw new HttpError(404, 'Not found');
+    });
+    return entry;
+  }
+
+  function requireList(value) {
+    if (!Array.isArray(value) || value.length === 0 || value.length > MAX_ACTION_ITEMS) {
+      throw new HttpError(400, `Choose between 1 and ${MAX_ACTION_ITEMS} items`);
+    }
+    return value;
+  }
+
+  // Creates missing folders one segment at a time, re-checking scope after each so a symlink can't lead outside.
+  async function ensureFolders(dir, segments) {
+    let current = dir;
+    for (const segment of segments) {
+      const next = path.join(current, segment);
+      await fsp.mkdir(next).catch((error) => {
+        if (error.code !== 'EEXIST') throw new HttpError(400, 'Could not create folder');
+      });
+      current = await authorizedPath(next);
+      if (!(await fsp.stat(current)).isDirectory()) throw new HttpError(400, 'A file already has this name');
+    }
+    return current;
+  }
+
+  async function handleUpload(req, res, url) {
+    const dir = await authorizedPath(url.searchParams.get('dir'));
+    if (!(await fsp.stat(dir)).isDirectory()) throw new HttpError(400, 'Not a folder');
+    const segments = splitRelativeName(url.searchParams.get('name'));
+    if (!segments) throw new HttpError(400, 'Invalid file name');
+    const fileName = segments.pop();
+    const parent = await ensureFolders(dir, segments);
+    const { name, handle } = await openAvailableFile(parent, fileName);
+    try {
+      await pipeline(req, handle.createWriteStream());
+    } catch (error) {
+      await fsp.rm(path.join(parent, name), { force: true });
+      throw error;
+    }
+    sendJson(res, 200, { ok: true, name });
+  }
+
+  async function handleTransfer(req, res) {
+    const body = await readJson(req, MAX_ACTION_BYTES);
+    if (body.op !== 'copy' && body.op !== 'cut') throw new HttpError(400, 'Unknown action');
+    const rawSources = requireList(body.sources);
+    const dest = await authorizedPath(body.dest);
+    if (!(await fsp.stat(dest)).isDirectory()) throw new HttpError(400, 'Destination is not a folder');
+    const scope = deps.getScope();
+    const sources = [];
+    for (const raw of rawSources) {
+      const source = await resolveEntry(raw);
+      if (body.op === 'cut' && isShareRoot(source, scope)) throw new HttpError(400, 'Shared folders cannot be moved');
+      if (isSameOrInside(dest, source)) throw new HttpError(400, 'A folder cannot be placed inside itself');
+      sources.push(source);
+    }
+    let count = 0;
+    for (const source of sources) {
+      if (body.op === 'cut' && path.dirname(source) === dest) continue;
+      await transferEntry(body.op, source, dest);
+      count += 1;
+    }
+    sendJson(res, 200, { ok: true, count });
+  }
+
+  async function handleTrash(req, res) {
+    const body = await readJson(req, MAX_ACTION_BYTES);
+    const rawPaths = requireList(body.paths);
+    const scope = deps.getScope();
+    const targets = [];
+    for (const raw of rawPaths) {
+      const entry = await resolveEntry(raw);
+      if (isShareRoot(entry, scope)) throw new HttpError(400, 'Shared folders cannot be moved to Trash');
+      targets.push(entry);
+    }
+    for (const target of targets) await deps.trashItem(target);
+    sendJson(res, 200, { ok: true, count: targets.length });
+  }
+
+  function serveZip(req, res, dir) {
+    if (dir === path.sep) throw new HttpError(400, 'Choose a folder inside the disk to download');
+    const name = path.basename(dir);
+    res.writeHead(200, {
+      'Content-Type': 'application/zip',
+      'Content-Disposition': `attachment; filename="${encodeURIComponent(name)}.zip"`,
+      ...SECURITY_HEADERS,
+    });
+    const zip = spawn(ZIP_BIN, ['-r', '-q', '-', `./${name}`], { cwd: path.dirname(dir) });
+    zip.on('error', () => res.destroy());
+    res.on('close', () => zip.kill());
+    zip.stdout.pipe(res);
+  }
+
   const clientIp = (req) => req.socket.remoteAddress ?? 'unknown';
 
   async function handleLogin(req, res) {
@@ -160,6 +269,12 @@ function createRemoteServer(deps) {
 
     if (!sessionFromRequest(req)) throw new HttpError(401, 'Sign in required');
 
+    // Browsers can't send this header cross-site without a CORS preflight, which this server never allows.
+    if (req.method === 'POST' && req.headers['x-folio-request'] !== '1') throw new HttpError(403, 'Missing request header');
+    if (req.method === 'POST' && url.pathname === '/api/upload') return handleUpload(req, res, url);
+    if (req.method === 'POST' && url.pathname === '/api/transfer') return handleTransfer(req, res);
+    if (req.method === 'POST' && url.pathname === '/api/trash') return handleTrash(req, res);
+
     if (url.pathname === '/api/roots') {
       const scope = deps.getScope();
       const roots = scope.fullDisk
@@ -176,6 +291,15 @@ function createRemoteServer(deps) {
     if (url.pathname === '/api/file') {
       const file = await authorizedPath(url.searchParams.get('path'));
       return serveFile(req, res, file, { download: url.searchParams.get('download') === '1' });
+    }
+    if (url.pathname === '/api/info') {
+      const target = await authorizedPath(url.searchParams.get('path'));
+      return sendJson(res, 200, await describeEntry(target));
+    }
+    if (url.pathname === '/api/zip') {
+      const dir = await authorizedPath(url.searchParams.get('path'));
+      if (!(await fsp.stat(dir)).isDirectory()) throw new HttpError(400, 'Not a folder');
+      return serveZip(req, res, dir);
     }
     if (url.pathname === '/api/thumb') {
       const file = await authorizedPath(url.searchParams.get('path'));

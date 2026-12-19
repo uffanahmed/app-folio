@@ -55,3 +55,38 @@ test('remote store persists scope across instances', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('relative upload names reject traversal, absolute and empty segments', () => {
+  const { splitRelativeName } = require('../src/remote/files');
+  assert.deepEqual(splitRelativeName('photos/2024/a.jpg'), ['photos', '2024', 'a.jpg']);
+  assert.equal(splitRelativeName('../escape.txt'), null);
+  assert.equal(splitRelativeName('/etc/passwd'), null);
+  assert.equal(splitRelativeName('a//b.txt'), null);
+  assert.equal(splitRelativeName('a\\b.txt'), null);
+});
+
+test('transfers never overwrite existing names and move removes the source', async () => {
+  const { transferEntry, isSameOrInside } = require('../src/remote/files');
+  const root = fs.mkdtempSync(path.join(process.env.TMPDIR ?? os.tmpdir(), 'folio-transfer-'));
+  try {
+    const src = path.join(root, 'a.txt');
+    const dest = path.join(root, 'dest');
+    fs.mkdirSync(dest);
+    fs.writeFileSync(src, 'one');
+    fs.writeFileSync(path.join(dest, 'a.txt'), 'existing');
+
+    const copied = await transferEntry('copy', src, dest);
+    assert.equal(path.basename(copied), 'a (2).txt');
+    assert.equal(fs.readFileSync(path.join(dest, 'a.txt'), 'utf8'), 'existing');
+    assert.equal(fs.existsSync(src), true);
+
+    const moved = await transferEntry('cut', src, dest);
+    assert.equal(fs.existsSync(src), false);
+    assert.equal(fs.readFileSync(moved, 'utf8'), 'one');
+
+    assert.equal(isSameOrInside(path.join(root, 'x', 'y'), path.join(root, 'x')), true);
+    assert.equal(isSameOrInside(path.join(root, 'xy'), path.join(root, 'x')), false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

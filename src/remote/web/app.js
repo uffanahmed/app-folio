@@ -1,3 +1,5 @@
+import { filesFromDrop, filesFromInput, uploadFiles } from './uploads.js';
+
 const $ = (id) => document.getElementById(id);
 const enc = encodeURIComponent;
 
@@ -5,6 +7,8 @@ const VIEW_KEY = 'folio.remote.view';
 const THUMB_KINDS = new Set(['image', 'video', 'pdf']);
 const KIND_LABEL = { folder: 'Folder', image: 'Image', video: 'Video', audio: 'Audio', pdf: 'PDF', text: 'Text', file: 'Document' };
 const TEXT_PREVIEW_BYTES = 262144;
+const BOOKMARK_KEY = 'folio.remote.bookmarks';
+const DRAG_MIME = 'application/x-folio-path';
 
 const ICON_PATHS = {
   folder: ['M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'],
@@ -26,6 +30,13 @@ const ICON_PATHS = {
   logout: ['M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3', 'M10 8l-4 4 4 4', 'M6 12h11'],
   download: ['M12 4v11', 'M7 10l5 5 5-5', 'M5 20h14'],
   close: ['M6 6l12 12', 'M18 6L6 18'],
+  upload: ['M12 16V4', 'M7 9l5-5 5 5', 'M5 20h14'],
+  copy: ['M9 9h11v11H9z', 'M5 15V5h10'],
+  cut: ['M6 6l12 12', 'M18 6L6 18', 'M4 6a2 2 0 1 0 4 0 2 2 0 0 0-4 0', 'M4 18a2 2 0 1 0 4 0 2 2 0 0 0-4 0'],
+  paste: ['M9 4h6v3H9z', 'M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2'],
+  trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13'],
+  info: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M12 11v6', 'M12 7.5h.01'],
+  bookmark: ['M6 3h12v18l-6-4-6 4z'],
 };
 
 const state = {
@@ -40,6 +51,9 @@ const state = {
   previewPath: null,
   navToken: 0,
   listings: new Map(),
+  selected: new Set(),
+  known: new Map(),
+  clipboard: null,
 };
 
 /* ---------- helpers ---------- */
@@ -94,6 +108,40 @@ function formatBytes(bytes) {
 
 const formatDate = (ms) => (ms ? new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 const rootEntry = (root) => ({ name: root.name, path: root.path, isDirectory: true, kind: 'folder', size: 0, modifiedMs: 0 });
+
+// Remembers entries by path so actions on a selection can read their names and kinds.
+function remember(entries) {
+  for (const entry of entries) state.known.set(entry.path, entry);
+}
+
+// Data attributes shared by every view so drag, selection, and context menus can find the entry.
+function entryAttrs(entry) {
+  const attrs = { 'data-path': entry.path, 'data-name': entry.name };
+  if (entry.isDirectory) {
+    attrs['data-folder'] = '1';
+    attrs.draggable = 'true';
+  }
+  return attrs;
+}
+
+let toastTimer = 0;
+function toast(message, isError = false) {
+  const node = $('toast');
+  node.textContent = message;
+  node.classList.toggle('error', isError);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    node.textContent = '';
+  }, 3200);
+}
+
+function post(url, body) {
+  return api(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Folio-Request': '1' },
+    body: JSON.stringify(body),
+  });
+}
 
 function setStatus(message, isError = false) {
   const p = $('status');
@@ -184,6 +232,8 @@ async function load(target, focusName = null) {
     const names = visible();
     const index = focusName ? names.findIndex((entry) => entry.name === focusName) : -1;
     state.focus = Math.max(0, index);
+    remember(visible());
+    state.selected = new Set(visible()[state.focus] ? [visible()[state.focus].path] : []);
     renderAll();
   } catch (error) {
     if (token === state.navToken) setStatus(error.message, true);
@@ -220,10 +270,39 @@ function refresh() {
 }
 
 function select(index) {
-  const count = visible().length;
-  if (!count) return;
-  state.focus = Math.min(Math.max(index, 0), count - 1);
+  const items = visible();
+  if (!items.length) return;
+  state.focus = Math.min(Math.max(index, 0), items.length - 1);
+  state.selected = new Set([items[state.focus].path]);
   markFocus();
+}
+
+// Mouse selection: Shift extends a range, Cmd/Ctrl toggles one item, a plain click selects only that item.
+function pick(index, event = {}) {
+  const items = visible();
+  const entry = items[index];
+  if (!entry) return;
+  if (event.shiftKey) {
+    const from = Math.min(state.focus, index);
+    const to = Math.max(state.focus, index);
+    state.selected = new Set(items.slice(from, to + 1).map((item) => item.path));
+    markFocus();
+  } else if (event.metaKey || event.ctrlKey) {
+    const next = new Set(state.selected);
+    if (next.has(entry.path)) next.delete(entry.path);
+    else next.add(entry.path);
+    state.selected = next;
+    state.focus = index;
+    markFocus();
+  } else {
+    select(index);
+  }
+}
+
+function selectAll() {
+  state.selected = new Set(visible().map((entry) => entry.path));
+  markFocus();
+  return true;
 }
 
 function moveFocus(delta) {
@@ -296,6 +375,7 @@ function renderToolbar() {
   document.querySelectorAll('[data-view]').forEach((button) => {
     button.setAttribute('aria-selected', String(button.dataset.view === state.view));
   });
+  $('btn-upload').disabled = state.path === '';
   $('btn-back').disabled = state.history.length === 0;
   $('btn-forward').disabled = state.forward.length === 0;
   $('btn-up').disabled = parentOf(state.path) === null;
@@ -342,7 +422,8 @@ function listNode(items) {
   const rows = items.map((entry, index) => h('div', {
     class: 'row',
     'data-index': index,
-    onclick: () => select(index),
+    ...entryAttrs(entry),
+    onclick: (event) => pick(index, event),
     ondblclick: () => activate(index),
   },
   h('div', { class: 'cell name' }, art(entry, false), h('span', { class: 'label', text: entry.name })),
@@ -356,8 +437,9 @@ function gridNode(items, thumbs) {
   const tiles = items.map((entry, index) => h('div', {
     class: 'tile',
     'data-index': index,
+    ...entryAttrs(entry),
     title: entry.name,
-    onclick: () => select(index),
+    onclick: (event) => pick(index, event),
     ondblclick: () => activate(index),
   }, art(entry, thumbs), h('span', { class: 'label', text: entry.name })));
   return h('div', { class: thumbs ? 'grid thumbs' : 'grid icons' }, ...tiles);
@@ -369,7 +451,8 @@ function columnRow(entry, { selected, focusIndex }) {
     class: `col-row${selected ? ' is-open' : ''}`,
     'data-index': isFocused ? focusIndex : null,
     'data-dir': isFocused ? null : entry.path,
-    onclick: () => (isFocused ? select(focusIndex) : (entry.isDirectory ? navigate(entry.path) : openPreview(entry))),
+    ...entryAttrs(entry),
+    onclick: (event) => (isFocused ? pick(focusIndex, event) : (entry.isDirectory ? navigate(entry.path) : openPreview(entry))),
     ondblclick: isFocused ? () => activate(focusIndex) : null,
   }, art(entry, false), h('span', { class: 'label', text: entry.name }),
   entry.isDirectory ? h('span', { class: 'chevron', 'aria-hidden': 'true', text: '›' }) : null);
@@ -401,17 +484,25 @@ async function renderColumns() {
 
 async function listing(dir) {
   if (!state.listings.has(dir)) {
-    state.listings.set(dir, api(`/api/list?path=${enc(dir)}`).then((body) => body.entries));
+    state.listings.set(dir, api(`/api/list?path=${enc(dir)}`).then((body) => {
+      remember(body.entries);
+      return body.entries;
+    }));
   }
   return state.listings.get(dir);
 }
 
 function markFocus() {
   const view = $('view');
+  const cut = state.clipboard?.op === 'cut' ? new Set(state.clipboard.paths) : new Set();
   view.querySelectorAll('[data-index]').forEach((node) => {
     const active = Number(node.dataset.index) === state.focus;
     node.classList.toggle('is-focus', active);
     node.setAttribute('aria-selected', String(active));
+  });
+  view.querySelectorAll('[data-path]').forEach((node) => {
+    node.classList.toggle('is-selected', state.selected.has(node.dataset.path));
+    node.classList.toggle('is-cut', cut.has(node.dataset.path));
   });
   view.querySelector('.is-focus')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
@@ -519,6 +610,15 @@ async function enter() {
 
 function onKeyDown(event) {
   if ($('app').hidden) return;
+  if (menuNode) {
+    if (event.key === 'Escape') closeMenu();
+    return;
+  }
+  if (!$('dialog').hidden) {
+    if (event.key === 'Escape') closeDialog(false);
+    else if (event.key === 'Enter') closeDialog(true);
+    return;
+  }
   const target = event.target;
   if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return;
   const mediaFocused = target instanceof HTMLElement && Boolean(target.closest('video, audio'));
@@ -540,6 +640,11 @@ function onKeyDown(event) {
   else if (event.altKey && key === 'ArrowRight') goForward();
   else if (mod && key === 'ArrowUp') goUp();
   else if (mod && key === 'ArrowDown') activateFocused();
+  else if (mod && key === 'c') handled = clipboardKey('copy');
+  else if (mod && key === 'x') handled = clipboardKey('cut');
+  else if (mod && key === 'v') paste();
+  else if (mod && key === 'a') selectAll();
+  else if ((mod && key === 'Backspace') || key === 'Delete') trashPaths(selectedPaths());
   else if (key === 'Backspace') goUp();
   else if (key === 'Enter') activateFocused();
   else if (key === ' ') previewFocused();
@@ -552,6 +657,378 @@ function onKeyDown(event) {
   else if (key === 'r' || key === 'R') refresh();
   else handled = false;
   if (handled) event.preventDefault();
+}
+
+/* ---------- dialogs and menus ---------- */
+
+let dialogDone = null;
+function openDialog({ title, body, okLabel = 'OK', danger = false, cancel = true }) {
+  if (dialogDone) dialogDone(false);
+  $('dialog-title').textContent = title;
+  $('dialog-body').replaceChildren(typeof body === 'string' ? h('p', { text: body }) : body);
+  $('dialog-ok').textContent = okLabel;
+  $('dialog-ok').classList.toggle('danger', danger);
+  $('dialog-cancel').hidden = !cancel;
+  $('dialog').hidden = false;
+  $('dialog-ok').focus();
+  return new Promise((resolve) => {
+    dialogDone = resolve;
+  });
+}
+
+function closeDialog(ok) {
+  if ($('dialog').hidden) return;
+  $('dialog').hidden = true;
+  const done = dialogDone;
+  dialogDone = null;
+  done?.(ok);
+}
+
+let menuNode = null;
+function closeMenu() {
+  menuNode?.remove();
+  menuNode = null;
+}
+
+// items: { label, icon?, run, disabled?, danger? } or { separator: true }
+function showMenu(x, y, items) {
+  closeMenu();
+  const menu = h('div', { class: 'ctx-menu', role: 'menu' }, ...items.map((item) => (item.separator
+    ? h('div', { class: 'ctx-sep', role: 'separator' })
+    : h('button', {
+      type: 'button',
+      role: 'menuitem',
+      class: `ctx-item${item.danger ? ' danger' : ''}`,
+      disabled: item.disabled,
+      onclick: () => {
+        closeMenu();
+        item.run();
+      },
+    }, item.icon ? iconNode(item.icon) : null, h('span', { text: item.label })))));
+  document.body.append(menu);
+  const rect = menu.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - rect.width - 8))}px`;
+  menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - rect.height - 8))}px`;
+  menuNode = menu;
+}
+
+/* ---------- actions ---------- */
+
+function selectedEntries() {
+  return [...state.selected].map((path) => state.known.get(path)).filter(Boolean);
+}
+
+function selectedPaths() {
+  return [...state.selected];
+}
+
+function openEntry(entry) {
+  if (entry.isDirectory) navigate(entry.path);
+  else openPreview(entry);
+}
+
+function downloadEntries(entries) {
+  entries.forEach((entry, index) => setTimeout(() => {
+    const link = h('a', {
+      href: entry.isDirectory ? `/api/zip?path=${enc(entry.path)}` : `/api/file?path=${enc(entry.path)}&download=1`,
+      download: '',
+    });
+    document.body.append(link);
+    link.click();
+    link.remove();
+  }, index * 350));
+}
+
+function clipboardKey(op) {
+  const paths = selectedPaths();
+  if (!paths.length) return false;
+  if (op === 'cut' && paths.some((path) => state.roots.some((root) => root.path === path))) {
+    toast('Shared folders cannot be moved from the browser.', true);
+    return true;
+  }
+  state.clipboard = { op, paths };
+  markFocus();
+  toast(`${paths.length} item${paths.length === 1 ? '' : 's'} ${op === 'copy' ? 'copied' : 'cut'}. Paste with ⌘V.`);
+  return true;
+}
+
+async function paste(dir = state.path) {
+  const clip = state.clipboard;
+  if (!clip) {
+    toast('Nothing to paste. Copy or cut items first.', true);
+    return true;
+  }
+  if (!dir) {
+    toast('Open a folder to paste into.', true);
+    return true;
+  }
+  try {
+    const body = await post('/api/transfer', { op: clip.op, sources: clip.paths, dest: dir });
+    if (clip.op === 'cut') state.clipboard = null;
+    toast(`${clip.op === 'cut' ? 'Moved' : 'Copied'} ${body.count} item${body.count === 1 ? '' : 's'}`);
+    refresh();
+  } catch (error) {
+    toast(error.message, true);
+  }
+  return true;
+}
+
+async function trashPaths(paths) {
+  if (!paths.length) return;
+  const names = paths.map((path) => state.known.get(path)?.name ?? baseName(path));
+  const list = h('ul', { class: 'dialog-list' },
+    ...names.slice(0, 6).map((name) => h('li', { text: name })),
+    names.length > 6 ? h('li', { class: 'muted', text: `and ${names.length - 6} more` }) : null);
+  const ok = await openDialog({
+    title: 'Move to Trash?',
+    body: h('div', {}, list, h('p', { class: 'muted', text: 'They will move to the Trash on this Mac, where you can restore them.' })),
+    okLabel: 'Move to Trash',
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    await post('/api/trash', { paths });
+    if (state.clipboard?.paths.some((path) => paths.includes(path))) state.clipboard = null;
+    toast(`Moved ${paths.length} item${paths.length === 1 ? '' : 's'} to Trash`);
+    refresh();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+async function showInfo(entry) {
+  try {
+    const info = await api(`/api/info?path=${enc(entry.path)}`);
+    const rows = [
+      ['Name', info.name],
+      ['Kind', KIND_LABEL[info.kind] ?? info.kind],
+      ['Size', info.isDirectory ? `${info.items ?? 0} items` : formatBytes(info.size)],
+      ['Path', info.path],
+      ['Created', formatDate(info.createdMs)],
+      ['Modified', formatDate(info.modifiedMs)],
+    ];
+    const list = h('dl', { class: 'info-list' }, ...rows.flatMap(([label, value]) => [
+      h('dt', { text: label }),
+      h('dd', { text: String(value) }),
+    ]));
+    await openDialog({ title: info.name, body: list, okLabel: 'Done', cancel: false });
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+async function startUpload(items, dir) {
+  if (!items.length) return;
+  if (!dir) {
+    toast('Open a folder before uploading.', true);
+    return;
+  }
+  const count = items.length;
+  $('upload-panel').hidden = false;
+  $('upload-close').hidden = true;
+  $('upload-title').textContent = `Uploading ${count} item${count === 1 ? '' : 's'}…`;
+  $('upload-fill').style.width = '0%';
+  $('upload-detail').textContent = '';
+  const { failed } = await uploadFiles(dir, items, ({ sent, total, finished }) => {
+    $('upload-fill').style.width = `${total ? Math.round((sent / total) * 100) : 100}%`;
+    $('upload-detail').textContent = `${finished} of ${count} done · ${formatBytes(sent)} of ${formatBytes(total)}`;
+  });
+  if (failed.some((item) => item.status === 401)) {
+    $('upload-panel').hidden = true;
+    showLogin('Your session ended. Sign in again.');
+    return;
+  }
+  $('upload-title').textContent = failed.length ? `${failed.length} of ${count} failed` : 'Upload complete';
+  $('upload-detail').textContent = failed.length
+    ? failed.slice(0, 3).map((item) => `${item.name}: ${item.message}`).join(' · ')
+    : `${count} item${count === 1 ? '' : 's'} added.`;
+  $('upload-close').hidden = false;
+  refresh();
+  if (!failed.length) setTimeout(() => {
+    $('upload-panel').hidden = true;
+  }, 4000);
+}
+
+/* ---------- bookmarks ---------- */
+
+function readBookmarks() {
+  try {
+    return JSON.parse(localStorage.getItem(BOOKMARK_KEY)) ?? [];
+  } catch {
+    return [];
+  }
+}
+
+function writeBookmarks(list) {
+  localStorage.setItem(BOOKMARK_KEY, JSON.stringify(list));
+}
+
+function addBookmarks(folders) {
+  const list = readBookmarks();
+  let added = 0;
+  for (const folder of folders) {
+    if (list.some((bookmark) => bookmark.path === folder.path)) continue;
+    list.push({ path: folder.path, name: folder.name });
+    added += 1;
+  }
+  writeBookmarks(list);
+  renderBookmarks();
+  toast(added ? `Bookmarked ${added} folder${added === 1 ? '' : 's'}` : 'Already bookmarked');
+}
+
+function renderBookmarks() {
+  const list = readBookmarks();
+  $('bookmark-hint').hidden = list.length > 0;
+  $('bookmarks').replaceChildren(...list.map((bookmark) => {
+    const remove = h('button', {
+      type: 'button',
+      class: 'bookmark-remove',
+      text: '×',
+      title: 'Remove bookmark',
+      'aria-label': `Remove bookmark ${bookmark.name}`,
+      onclick: () => {
+        writeBookmarks(readBookmarks().filter((item) => item.path !== bookmark.path));
+        renderBookmarks();
+      },
+    });
+    remove.innerHTML = svg(ICON_PATHS.close);
+    return h('li', { class: 'bookmark', title: bookmark.path },
+      h('button', { type: 'button', class: 'bookmark-open', onclick: () => navigate(bookmark.path) },
+        iconNode('folder'), h('span', { class: 'label', text: bookmark.name })),
+      remove);
+  }));
+}
+
+/* ---------- drag and drop ---------- */
+
+function hasType(event, type) {
+  return Array.from(event.dataTransfer?.types ?? []).includes(type);
+}
+
+function onDragStart(event) {
+  const node = event.target.closest?.('[data-folder]');
+  if (!node) return;
+  const paths = state.selected.has(node.dataset.path) ? selectedPaths() : [node.dataset.path];
+  const items = paths.map((path) => {
+    const known = state.known.get(path);
+    return { path, name: known?.name ?? baseName(path), isDirectory: known?.isDirectory === true };
+  });
+  event.dataTransfer.setData(DRAG_MIME, JSON.stringify(items));
+  event.dataTransfer.effectAllowed = 'copy';
+}
+
+function setupDrops() {
+  let depth = 0;
+  let hovered = null;
+  const overlay = $('drop-overlay');
+  const clearHover = () => {
+    hovered?.classList.remove('drop-target');
+    hovered = null;
+  };
+  const endFileDrag = () => {
+    depth = 0;
+    overlay.hidden = true;
+    clearHover();
+  };
+
+  window.addEventListener('dragenter', (event) => {
+    if (!hasType(event, 'Files') || $('app').hidden) return;
+    depth += 1;
+    $('drop-title').textContent = state.path ? 'Drop to upload' : 'Open a folder to upload';
+    overlay.hidden = false;
+  });
+  window.addEventListener('dragleave', (event) => {
+    if (!hasType(event, 'Files')) return;
+    depth = Math.max(0, depth - 1);
+    if (depth === 0) endFileDrag();
+  });
+  window.addEventListener('dragover', (event) => {
+    if (!hasType(event, 'Files')) return;
+    event.preventDefault();
+    const folder = event.target instanceof Element ? event.target.closest('#view [data-folder]') : null;
+    if (folder !== hovered) {
+      clearHover();
+      folder?.classList.add('drop-target');
+      hovered = folder;
+    }
+  });
+  window.addEventListener('drop', (event) => {
+    if (!hasType(event, 'Files')) return;
+    event.preventDefault();
+    const folder = event.target instanceof Element ? event.target.closest('#view [data-folder]') : null;
+    const dir = folder?.dataset.path ?? state.path;
+    endFileDrag();
+    if (!dir) {
+      toast('Open a folder before uploading.', true);
+      return;
+    }
+    filesFromDrop(event.dataTransfer).then((items) => startUpload(items, dir));
+  });
+
+  const sidebar = $('sidebar');
+  sidebar.addEventListener('dragover', (event) => {
+    if (!hasType(event, DRAG_MIME)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    sidebar.classList.add('drop-target');
+  });
+  sidebar.addEventListener('dragleave', (event) => {
+    if (!sidebar.contains(event.relatedTarget)) sidebar.classList.remove('drop-target');
+  });
+  sidebar.addEventListener('drop', (event) => {
+    if (!hasType(event, DRAG_MIME)) return;
+    event.preventDefault();
+    sidebar.classList.remove('drop-target');
+    let items = [];
+    try {
+      items = JSON.parse(event.dataTransfer.getData(DRAG_MIME));
+    } catch {
+      items = [];
+    }
+    const folders = items.filter((item) => item.isDirectory);
+    if (folders.length) addBookmarks(folders);
+    else toast('Only folders can be bookmarked.', true);
+  });
+}
+
+/* ---------- context menu ---------- */
+
+function onContextMenu(event) {
+  event.preventDefault();
+  const node = event.target.closest?.('[data-path]');
+  if (!node) {
+    showMenu(event.clientX, event.clientY, [
+      { label: 'Paste', icon: 'paste', disabled: !state.clipboard || !state.path, run: () => paste() },
+      { separator: true },
+      { label: 'Upload files…', icon: 'upload', disabled: !state.path, run: () => $('file-input').click() },
+      { label: 'Upload folder…', icon: 'folder', disabled: !state.path, run: () => $('folder-input').click() },
+    ]);
+    return;
+  }
+  const path = node.dataset.path;
+  if (!state.selected.has(path)) {
+    state.selected = new Set([path]);
+    const index = visible().findIndex((entry) => entry.path === path);
+    if (index >= 0) state.focus = index;
+    markFocus();
+  }
+  const entries = selectedEntries();
+  const single = entries.length === 1 ? entries[0] : null;
+  const folderTarget = single?.isDirectory ? single.path : state.path;
+  const items = [];
+  if (single) items.push({ label: single.isDirectory ? 'Open' : 'Preview', run: () => openEntry(single) });
+  items.push({ label: entries.length > 1 ? `Download ${entries.length} items` : 'Download', icon: 'download', run: () => downloadEntries(entries) });
+  items.push({ separator: true });
+  items.push({ label: 'Copy', icon: 'copy', run: () => clipboardKey('copy') });
+  items.push({ label: 'Cut', icon: 'cut', run: () => clipboardKey('cut') });
+  items.push({ label: 'Paste', icon: 'paste', disabled: !state.clipboard || !folderTarget, run: () => paste(folderTarget) });
+  if (single) {
+    items.push({ separator: true });
+    items.push({ label: 'Info', icon: 'info', run: () => showInfo(single) });
+  }
+  items.push({ separator: true });
+  items.push({ label: 'Move to Trash', icon: 'trash', danger: true, run: () => trashPaths(selectedPaths()) });
+  showMenu(event.clientX, event.clientY, items);
 }
 
 /* ---------- wiring ---------- */
@@ -575,6 +1052,36 @@ function setIcons() {
 
 function bindEvents() {
   setIcons();
+  $('btn-upload').addEventListener('click', (event) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    showMenu(rect.left, rect.bottom + 6, [
+      { label: 'Upload files…', icon: 'upload', run: () => $('file-input').click() },
+      { label: 'Upload folder…', icon: 'folder', run: () => $('folder-input').click() },
+    ]);
+  });
+  for (const id of ['file-input', 'folder-input']) {
+    $(id).addEventListener('change', (event) => {
+      const input = event.currentTarget;
+      const items = filesFromInput(input.files);
+      input.value = '';
+      startUpload(items, state.path);
+    });
+  }
+  $('upload-close').addEventListener('click', () => {
+    $('upload-panel').hidden = true;
+  });
+  $('dialog-ok').addEventListener('click', () => closeDialog(true));
+  $('dialog-cancel').addEventListener('click', () => closeDialog(false));
+  document.querySelectorAll('[data-dialog-cancel]').forEach((node) => node.addEventListener('click', () => closeDialog(false)));
+  $('view').addEventListener('contextmenu', onContextMenu);
+  $('view').addEventListener('dragstart', onDragStart);
+  document.addEventListener('pointerdown', (event) => {
+    if (!event.target.closest?.('.ctx-menu')) closeMenu();
+  }, true);
+  document.addEventListener('scroll', closeMenu, true);
+  window.addEventListener('resize', closeMenu);
+  setupDrops();
+  renderBookmarks();
   $('login-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const button = $('login-btn');

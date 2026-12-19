@@ -39,6 +39,9 @@
           <button id="btn-home" class="icon-btn" title="Shared locations" aria-label="Shared locations"></button>
         </div>
         <nav class="crumbs" id="crumbs" aria-label="Current path"></nav>
+        <div class="nav-group">
+          <button id="btn-upload" class="icon-btn" title="Upload files or folders" aria-label="Upload files or folders" aria-haspopup="menu"></button>
+        </div>
         <div class="view-switch" role="tablist" aria-label="View mode">
           <button data-view="list" role="tab" class="icon-btn" title="List" aria-label="List view"></button>
           <button data-view="icons" role="tab" class="icon-btn" title="Icons" aria-label="Icon view"></button>
@@ -51,14 +54,22 @@
         </div>
       </header>
 
-      <main class="stage">
-        <p id="status" class="status" role="status" hidden></p>
-        <div id="view" class="view" aria-label="Files"></div>
-      </main>
+      <div class="workspace">
+        <aside id="sidebar" class="sidebar" aria-label="Bookmarks">
+          <h2 class="side-title">Bookmarks</h2>
+          <ul id="bookmarks" class="bookmarks"></ul>
+          <p id="bookmark-hint" class="muted side-hint">Drag a folder here to bookmark it. Bookmarks are saved in this browser only.</p>
+        </aside>
+
+        <main class="stage">
+          <p id="status" class="status" role="status" hidden></p>
+          <div id="view" class="view" aria-label="Files"></div>
+        </main>
+      </div>
 
       <footer class="statusbar">
         <span id="count"></span>
-        <span class="keys">↑ ↓ ← → move · Enter open · ⌫ up · Space preview</span>
+        <span class="keys">↑ ↓ ← → move · Enter open · ⌫ up · Space preview · ⌘C ⌘X ⌘V copy/cut/paste · ⌘⌫ trash</span>
       </footer>
     </div>
 
@@ -73,6 +84,37 @@
         <div id="preview-body" class="preview-body"></div>
       </div>
     </div>
+
+    <input id="file-input" type="file" multiple hidden />
+    <input id="folder-input" type="file" multiple webkitdirectory hidden />
+
+    <div id="dialog" class="dialog" hidden>
+      <div class="dialog-backdrop" data-dialog-cancel></div>
+      <div class="dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="dialog-title">
+        <h2 id="dialog-title" class="dialog-title"></h2>
+        <div id="dialog-body" class="dialog-body"></div>
+        <div class="dialog-actions">
+          <button id="dialog-cancel" class="ghost" type="button">Cancel</button>
+          <button id="dialog-ok" class="primary" type="button">OK</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="drop-overlay" class="drop-overlay" hidden>
+      <div class="drop-card">
+        <strong id="drop-title">Drop to upload</strong>
+        <span class="muted">Files and folders are copied into this folder.</span>
+      </div>
+    </div>
+
+    <aside id="upload-panel" class="upload-panel" hidden aria-live="polite">
+      <div class="upload-head">
+        <strong id="upload-title">Uploading…</strong>
+        <button id="upload-close" class="icon-btn" type="button" title="Dismiss" aria-label="Dismiss" hidden></button>
+      </div>
+      <div class="upload-bar"><span id="upload-fill"></span></div>
+      <p id="upload-detail" class="muted"></p>
+    </aside>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="app.js"></script>

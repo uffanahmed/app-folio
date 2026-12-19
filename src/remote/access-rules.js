@@ -14,4 +14,7 @@ function isPathAllowed(realTarget, scope) {
   return enabledRoots(scope).some((root) => realTarget === root || realTarget.startsWith(root + path.sep));
 }
 
-module.exports = { enabledRoots, isPathAllowed };
+// Top-level shared folders can be shared but never moved or trashed from the browser.
+const isShareRoot = (realTarget, scope) => enabledRoots(scope).includes(realTarget);
+
+module.exports = { enabledRoots, isPathAllowed, isShareRoot };
