@@ -42,6 +42,13 @@
         </div>
         <nav class="crumbs" id="crumbs" aria-label="Current path"></nav>
         <div class="nav-group">
+          <div class="bm-wrap">
+            <button id="btn-bookmarks" class="icon-btn bm-toggle" title="Bookmarks" aria-label="Bookmarks" aria-haspopup="true" aria-expanded="false" aria-controls="bm-panel"></button>
+            <div id="bm-panel" class="bm-panel" hidden>
+              <h2 class="side-title">Bookmarks</h2>
+              <ul id="bookmarks-menu" class="bookmarks"></ul>
+            </div>
+          </div>
           <button id="btn-newfolder" class="icon-btn" title="New folder" aria-label="New folder"></button>
           <button id="btn-upload" class="icon-btn" title="Upload files or folders" aria-label="Upload files or folders" aria-haspopup="menu"></button>
         </div>

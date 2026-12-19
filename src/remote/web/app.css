@@ -573,23 +573,35 @@ button, input { font: inherit; color: inherit; }
   .bookmark-remove { opacity: 1; }
 }
 
-@media (max-width: 760px) {
-  .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .sidebar-resizer { display: none; }
-  .sidebar {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    padding: 6px 10px;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
-  .side-title, .side-hint { display: none; }
-  .bookmarks { display: flex; gap: 4px; }
-  .bookmark { flex: none; }
+@media (max-width: 1024px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .sidebar, .sidebar-resizer { display: none; }
+  .bm-wrap { display: inline-flex; }
+  .bm-toggle { display: inline-flex; }
 }
+
+/* Bookmarks dropdown (phone and tablet only, where the sidebar is hidden). */
+.bm-wrap { display: none; position: relative; }
+.bm-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  width: min(300px, 88vw);
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--glass-strong);
+  backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+  animation: fade 0.18s ease both;
+}
+.bm-panel .side-title { margin-top: 2px; }
+.bm-panel .bookmark-open { padding: 10px 8px; }
+.bm-panel .bookmark-remove { opacity: 1; width: 32px; height: 32px; }
+
 
 /* ---------- buttons, menus, dialogs ---------- */
 
@@ -787,10 +799,36 @@ button, input { font: inherit; color: inherit; }
   .row > :nth-child(n+3) { display: none; }
   .head-cell:nth-child(n+3) { display: none; }
   .keys { display: none; }
-  .brand strong { display: none; }
-  .topbar { flex-wrap: wrap; }
-  .crumbs { order: 3; flex-basis: 100%; overflow-x: auto; }
+  .brand { display: none; }
+
+  /* Phone toolbar: navigation and actions on the first row, the path full width below, views and tools last. */
+  .topbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "nav . act" "path path path" "views views tools";
+    gap: 6px 4px;
+    padding: 8px 10px;
+  }
+  .topbar > :nth-child(2) { grid-area: nav; }
+  .topbar > :nth-child(3) { grid-area: path; }
+  .topbar > :nth-child(4) { grid-area: act; }
+  .topbar > :nth-child(5) { grid-area: views; }
+  .topbar > :nth-child(6) { grid-area: tools; }
+  .topbar .nav-group, .topbar .view-switch { gap: 0; }
+  .topbar .icon-btn { min-width: 40px; min-height: 40px; }
+  .view-switch { justify-content: space-between; }
+  .view-switch .icon-btn { flex: 1; }
+
+  /* The path scrolls sideways; the fade hints that there is more to the left. */
+  .crumbs {
+    overflow-x: auto;
+    padding: 2px 4px;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+  }
+  .crumb { white-space: nowrap; flex: none; }
 }
+
 
 @media (pointer: coarse) {
   .icon-btn, .btn { min-width: 42px; min-height: 42px; }

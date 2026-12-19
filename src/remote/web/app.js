@@ -375,6 +375,8 @@ function renderCrumbs() {
     }));
   });
   $('crumbs').replaceChildren(...nodes);
+  // Keep the current folder visible when the path is wider than a phone screen.
+  $('crumbs').scrollLeft = $('crumbs').scrollWidth;
 }
 
 function renderToolbar() {
@@ -903,9 +905,7 @@ function addBookmarks(folders) {
 }
 
 // Default places are always listed and cannot be removed; saved bookmarks follow them.
-function renderBookmarks() {
-  const saved = readBookmarks();
-  $('bookmark-hint').hidden = saved.length > 0;
+function buildBookmarkNodes(saved) {
   const locked = state.places.map((place) => h('li', { class: 'bookmark locked', title: place.path },
     h('button', { type: 'button', class: 'bookmark-open', onclick: () => navigate(place.path) },
       iconNode('folder'), h('span', { class: 'label', text: place.name }))));
@@ -927,7 +927,20 @@ function renderBookmarks() {
         iconNode('folder'), h('span', { class: 'label', text: bookmark.name })),
       remove);
   });
-  $('bookmarks').replaceChildren(...locked, ...custom);
+  return [...locked, ...custom];
+}
+
+// The sidebar and the phone/tablet dropdown each need their own nodes, so the list is built twice.
+function renderBookmarks() {
+  const saved = readBookmarks();
+  $('bookmark-hint').hidden = saved.length > 0;
+  $('bookmarks').replaceChildren(...buildBookmarkNodes(saved));
+  $('bookmarks-menu').replaceChildren(...buildBookmarkNodes(saved));
+}
+
+function toggleBookmarks(open = $('bm-panel').hidden) {
+  $('bm-panel').hidden = !open;
+  $('btn-bookmarks').setAttribute('aria-expanded', String(open));
 }
 
 const SIDEBAR_WIDTH_KEY = 'folio.remote.sidebarWidth';
@@ -1230,6 +1243,7 @@ function setIcons() {
     'btn-home': 'home',
     'btn-refresh': 'refresh',
     'btn-logout': 'logout',
+    'btn-bookmarks': 'bookmark',
     'preview-close': 'close',
     'preview-download': 'download',
   };
@@ -1249,6 +1263,13 @@ function bindEvents() {
     ]);
   });
   $('btn-newfolder').addEventListener('click', createFolder);
+  $('btn-bookmarks').addEventListener('click', () => toggleBookmarks());
+  $('bm-panel').addEventListener('click', (event) => {
+    if (event.target.closest?.('.bookmark-open')) toggleBookmarks(false);
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (!event.target.closest?.('.bm-wrap')) toggleBookmarks(false);
+  }, true);
   bindTouchMenu();
   for (const id of ['file-input', 'folder-input']) {
     $(id).addEventListener('change', (event) => {
