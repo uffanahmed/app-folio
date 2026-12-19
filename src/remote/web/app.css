@@ -181,6 +181,7 @@ button, input { font: inherit; color: inherit; }
 
 .topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
@@ -197,16 +198,22 @@ button, input { font: inherit; color: inherit; }
   border-radius: 12px;
   background: var(--glass);
 }
+/* The path sits on its own full-width row under the toolbar and scrolls sideways when long. */
 .crumbs {
-  flex: 1;
+  order: 3;
+  flex: 0 0 100%;
   min-width: 0;
   display: flex;
   align-items: center;
   gap: 4px;
   overflow-x: auto;
   scrollbar-width: none;
+  padding: 2px 4px;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent);
 }
 .crumb {
+  flex: none;
   border: none;
   background: transparent;
   padding: 5px 8px;
@@ -794,19 +801,6 @@ button, input { font: inherit; color: inherit; }
   .sidebar { width: 200px; }
 }
 
-/* Narrow windows (tablet, phone, small Windows browser windows): the path sits on its own full-width row under the toolbar and scrolls sideways. */
-@media (max-width: 1024px) {
-  .topbar { flex-wrap: wrap; }
-  .crumbs {
-    order: 3;
-    flex-basis: 100%;
-    overflow-x: auto;
-    padding: 2px 4px;
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent);
-    mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent);
-  }
-  .crumb { white-space: nowrap; flex: none; }
-}
 
 @media (max-width: 760px) {
   .row { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
