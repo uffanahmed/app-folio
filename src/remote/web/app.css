@@ -574,6 +574,7 @@ button, input { font: inherit; color: inherit; }
   opacity: 0;
   transition: opacity 0.15s;
 }
+.bookmark .bookmark-remove { opacity: 0.6; }
 .bookmark:hover .bookmark-remove, .bookmark-remove:focus-visible { opacity: 1; }
 .bookmark-remove svg { width: 14px; height: 14px; display: block; margin: auto; }
 .bookmark-remove:hover { color: var(--danger); }

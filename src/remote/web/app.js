@@ -1193,6 +1193,11 @@ function onContextMenu(event) {
     items.push({ separator: true });
     items.push({ label: 'Info', icon: 'info', run: () => showInfo(single) });
   }
+  const folders = entries.filter((entry) => entry.isDirectory);
+  if (folders.length) {
+    items.push({ separator: true });
+    items.push({ label: folders.length > 1 ? `Add ${folders.length} folders to bookmarks` : 'Add to bookmarks', icon: 'bookmark', run: () => addBookmarks(folders) });
+  }
   items.push({ separator: true });
   items.push({ label: 'Move to Trash', icon: 'trash', danger: true, run: () => trashPaths(selectedPaths()) });
   showMenu(event.clientX, event.clientY, items);
