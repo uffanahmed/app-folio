@@ -19,7 +19,26 @@ const defaults = () => ({
   passwordHash: null,
   port: 8844,
   scope: { fullDisk: false, folders: defaultFolders() },
+  bookmarks: [],
 });
+
+const MAX_BOOKMARKS = 200;
+const MAX_PATH_LENGTH = 4096;
+
+// Bookmarks are shared by every browser that signs in, so only absolute paths with a display name are kept.
+function normalizeBookmarks(list) {
+  const result = [];
+  const seen = new Set();
+  for (const item of list) {
+    if (result.length >= MAX_BOOKMARKS) break;
+    if (typeof item?.path !== 'string' || !path.isAbsolute(item.path)) continue;
+    if (item.path.length > MAX_PATH_LENGTH || item.path.includes('\0') || seen.has(item.path)) continue;
+    seen.add(item.path);
+    const name = typeof item.name === 'string' ? item.name.trim().slice(0, 255) : '';
+    result.push({ path: item.path, name: name || path.basename(item.path) || item.path });
+  }
+  return result;
+}
 
 // Persists remote access config only. The server itself is never started from disk, so a restart needs an explicit enable.
 function createRemoteStore(file) {
@@ -60,4 +79,4 @@ function createRemoteStore(file) {
   };
 }
 
-module.exports = { createRemoteStore, PRESET_FOLDERS };
+module.exports = { createRemoteStore, normalizeBookmarks, PRESET_FOLDERS };

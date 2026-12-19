@@ -291,7 +291,13 @@ function createRemoteServer(deps) {
     if (req.method === 'POST' && url.pathname === '/api/transfer') return handleTransfer(req, res);
     if (req.method === 'POST' && url.pathname === '/api/trash') return handleTrash(req, res);
     if (req.method === 'POST' && url.pathname === '/api/mkdir') return handleMkdir(req, res);
+    if (req.method === 'POST' && url.pathname === '/api/bookmarks') {
+      const body = await readJson(req, MAX_ACTION_BYTES);
+      if (!Array.isArray(body.bookmarks)) throw new HttpError(400, 'Bookmarks must be a list');
+      return sendJson(res, 200, { bookmarks: deps.setBookmarks(body.bookmarks) });
+    }
 
+    if (url.pathname === '/api/bookmarks') return sendJson(res, 200, { bookmarks: deps.getBookmarks() });
     if (url.pathname === '/api/roots') {
       const scope = deps.getScope();
       const roots = scope.fullDisk

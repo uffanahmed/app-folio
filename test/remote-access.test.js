@@ -56,6 +56,20 @@ test('remote store persists scope across instances', () => {
   }
 });
 
+test('bookmarks keep only unique absolute paths with a readable name', () => {
+  const { normalizeBookmarks } = require('../src/remote/remote-store');
+  assert.deepEqual(normalizeBookmarks([
+    { path: '/Users/me/Projects/api', name: '  ' },
+    { path: '/Users/me/Projects/api', name: 'duplicate' },
+    { path: 'relative/folder', name: 'nope' },
+    { path: '/Users/me/Music', name: 'Music' },
+    null,
+  ]), [
+    { path: '/Users/me/Projects/api', name: 'api' },
+    { path: '/Users/me/Music', name: 'Music' },
+  ]);
+});
+
 test('relative upload names reject traversal, absolute and empty segments', () => {
   const { splitRelativeName } = require('../src/remote/files');
   assert.deepEqual(splitRelativeName('photos/2024/a.jpg'), ['photos', '2024', 'a.jpg']);

@@ -7,7 +7,7 @@ const VIEW_KEY = 'folio.remote.view';
 const THUMB_KINDS = new Set(['image', 'video', 'pdf']);
 const KIND_LABEL = { folder: 'Folder', image: 'Image', video: 'Video', audio: 'Audio', pdf: 'PDF', text: 'Text', file: 'Document' };
 const TEXT_PREVIEW_BYTES = 262144;
-const BOOKMARK_KEY = 'folio.remote.bookmarks';
+const LEGACY_BOOKMARK_KEY = 'folio.remote.bookmarks';
 const DRAG_MIME = 'application/x-folio-path';
 
 const ICON_PATHS = {
@@ -43,6 +43,7 @@ const ICON_PATHS = {
 const state = {
   roots: [],
   places: [],
+  bookmarks: [],
   path: '',
   entries: [],
   history: [],
@@ -612,6 +613,7 @@ async function enter() {
   $('app').hidden = false;
   state.history = [];
   state.forward = [];
+  await loadBookmarks();
   await load('');
 }
 
@@ -878,20 +880,52 @@ async function createFolder() {
   }
 }
 
-function readBookmarks() {
+// Bookmarks live on the Mac so every signed-in browser sees the same list.
+async function loadBookmarks() {
   try {
-    return JSON.parse(localStorage.getItem(BOOKMARK_KEY)) ?? [];
+    state.bookmarks = (await api('/api/bookmarks')).bookmarks;
+    // Bookmarks saved in this browser before they moved to the Mac are uploaded once.
+    const legacy = readLegacyBookmarks();
+    if (!state.bookmarks.length && legacy.length) {
+      await saveBookmarks(legacy);
+      localStorage.removeItem(LEGACY_BOOKMARK_KEY);
+    }
+  } catch (error) {
+    toast(error.message, true);
+  }
+  renderBookmarks();
+}
+
+function readLegacyBookmarks() {
+  try {
+    const list = JSON.parse(localStorage.getItem(LEGACY_BOOKMARK_KEY));
+    return Array.isArray(list) ? list : [];
   } catch {
     return [];
   }
 }
 
-function writeBookmarks(list) {
-  localStorage.setItem(BOOKMARK_KEY, JSON.stringify(list));
+// Shows the change straight away and rolls it back if the Mac rejects it.
+async function saveBookmarks(list) {
+  const previous = state.bookmarks;
+  state.bookmarks = list;
+  renderBookmarks();
+  try {
+    const body = await api('/api/bookmarks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Folio-Request': '1' },
+      body: JSON.stringify({ bookmarks: list }),
+    });
+    state.bookmarks = body.bookmarks;
+  } catch (error) {
+    state.bookmarks = previous;
+    toast(error.message, true);
+  }
+  renderBookmarks();
 }
 
 function addBookmarks(folders) {
-  const list = readBookmarks();
+  const list = [...state.bookmarks];
   let added = 0;
   for (const folder of folders) {
     if (state.places.some((place) => place.path === folder.path)) continue;
@@ -899,8 +933,7 @@ function addBookmarks(folders) {
     list.push({ path: folder.path, name: folder.name });
     added += 1;
   }
-  writeBookmarks(list);
-  renderBookmarks();
+  if (added) saveBookmarks(list);
   toast(added ? `Bookmarked ${added} folder${added === 1 ? '' : 's'}` : 'Already bookmarked');
 }
 
@@ -916,10 +949,7 @@ function buildBookmarkNodes(saved) {
       text: '×',
       title: 'Remove bookmark',
       'aria-label': `Remove bookmark ${bookmark.name}`,
-      onclick: () => {
-        writeBookmarks(readBookmarks().filter((item) => item.path !== bookmark.path));
-        renderBookmarks();
-      },
+      onclick: () => saveBookmarks(state.bookmarks.filter((item) => item.path !== bookmark.path)),
     });
     remove.innerHTML = svg(ICON_PATHS.close);
     return h('li', { class: 'bookmark', title: bookmark.path },
@@ -932,7 +962,7 @@ function buildBookmarkNodes(saved) {
 
 // The sidebar and the phone/tablet dropdown each need their own nodes, so the list is built twice.
 function renderBookmarks() {
-  const saved = readBookmarks();
+  const saved = state.bookmarks;
   $('bookmark-hint').hidden = saved.length > 0;
   $('bookmarks').replaceChildren(...buildBookmarkNodes(saved));
   $('bookmarks-menu').replaceChildren(...buildBookmarkNodes(saved));

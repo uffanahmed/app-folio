@@ -3,7 +3,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 const { shell } = require('electron');
-const { createRemoteStore } = require('../remote/remote-store');
+const { createRemoteStore, normalizeBookmarks } = require('../remote/remote-store');
 const { createRemoteServer } = require('../remote/server');
 const { createThumbnailService } = require('../remote/thumbnails');
 const { ensureCertificate } = require('../remote/tls');
@@ -56,6 +56,12 @@ function createRemoteService({ userDataDir, windows }) {
     getTls: () => ensureCertificate(path.join(userDataDir, 'remote-tls'), lanAddresses()),
     getAddresses: lanAddresses,
     trashItem: (target) => shell.trashItem(target),
+    getBookmarks: () => store.get().bookmarks,
+    setBookmarks: (list) => {
+      const bookmarks = normalizeBookmarks(list);
+      store.update({ bookmarks });
+      return bookmarks;
+    },
   });
 
   // Once a password is saved it stays locked. Changing it needs a Mac admin unlock that lasts a few minutes.
