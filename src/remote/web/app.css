@@ -603,6 +603,11 @@ button, input { font: inherit; color: inherit; }
 .bm-panel .bookmark-open { padding: 10px 8px; }
 .bm-panel .bookmark-remove { opacity: 1; width: 32px; height: 32px; }
 
+/* Computer and tablet: the action groups sit at the right end of the toolbar. Phones keep the wrapped order. */
+@media (min-width: 761px) {
+  .nav-end { margin-left: auto; }
+}
+
 @media (max-width: 1024px) {
   .workspace { grid-template-columns: minmax(0, 1fr); }
   .sidebar, .sidebar-resizer { display: none; }
