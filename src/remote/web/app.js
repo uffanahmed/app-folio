@@ -975,7 +975,99 @@ function onDragStart(event) {
     return { path, name: known?.name ?? baseName(path), isDirectory: known?.isDirectory === true };
   });
   event.dataTransfer.setData(DRAG_MIME, JSON.stringify(items));
-  event.dataTransfer.effectAllowed = 'copy';
+  event.dataTransfer.effectAllowed = 'copyMove';
+}
+
+// Dragging selected items onto a folder moves them; holding Option copies them.
+function bindFolderDrops() {
+  const view = $('view');
+  const clearViewTargets = () => view.querySelectorAll('.drop-target').forEach((node) => node.classList.remove('drop-target'));
+  const draggedItems = (event) => {
+    try {
+      return JSON.parse(event.dataTransfer.getData(DRAG_MIME));
+    } catch {
+      return [];
+    }
+  };
+  view.addEventListener('dragover', (event) => {
+    if (!hasType(event, DRAG_MIME)) return;
+    const folder = event.target.closest?.('[data-folder]');
+    clearViewTargets();
+    if (!folder) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = event.altKey ? 'copy' : 'move';
+    folder.classList.add('drop-target');
+  });
+  view.addEventListener('dragleave', (event) => {
+    if (!view.contains(event.relatedTarget)) clearViewTargets();
+  });
+  view.addEventListener('dragend', clearViewTargets);
+  view.addEventListener('drop', async (event) => {
+    if (!hasType(event, DRAG_MIME)) return;
+    clearViewTargets();
+    const folder = event.target.closest?.('[data-folder]');
+    if (!folder) return;
+    event.preventDefault();
+    const dest = folder.dataset.path;
+    const sources = draggedItems(event).map((item) => item.path).filter((path) => path !== dest);
+    if (!sources.length) return;
+    const op = event.altKey ? 'copy' : 'cut';
+    if (op === 'cut' && sources.some((path) => state.roots.some((root) => root.path === path))) {
+      toast('Shared folders cannot be moved from the browser.', true);
+      return;
+    }
+    try {
+      const body = await post('/api/transfer', { op, sources, dest });
+      if (op === 'cut' && state.clipboard?.paths.some((path) => sources.includes(path))) state.clipboard = null;
+      state.selected = new Set();
+      toast(`${op === 'cut' ? 'Moved' : 'Copied'} ${body.count} item${body.count === 1 ? '' : 's'}`);
+      refresh();
+    } catch (error) {
+      toast(error.message, true);
+    }
+  });
+}
+
+// Mouse drag from empty space draws a rubber band that selects the items it touches.
+function bindMarquee() {
+  const view = $('view');
+  view.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || event.pointerType !== 'mouse') return;
+    if (event.target.closest?.('[data-path], button, input, a, .ctx-menu')) return;
+    const start = { x: event.clientX, y: event.clientY };
+    const base = event.metaKey || event.ctrlKey || event.shiftKey ? new Set(state.selected) : new Set();
+    let box = null;
+    const move = (moveEvent) => {
+      if (!box) {
+        if (Math.hypot(moveEvent.clientX - start.x, moveEvent.clientY - start.y) < 5) return;
+        box = h('div', { class: 'marquee' });
+        document.body.append(box);
+        document.body.classList.add('marquee-active');
+      }
+      const left = Math.min(start.x, moveEvent.clientX);
+      const top = Math.min(start.y, moveEvent.clientY);
+      const right = Math.max(start.x, moveEvent.clientX);
+      const bottom = Math.max(start.y, moveEvent.clientY);
+      Object.assign(box.style, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px` });
+      const hit = new Set(base);
+      view.querySelectorAll('[data-path]').forEach((node) => {
+        const rect = node.getBoundingClientRect();
+        if (rect.left < right && rect.right > left && rect.top < bottom && rect.bottom > top) hit.add(node.dataset.path);
+      });
+      state.selected = hit;
+      markFocus();
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      box?.remove();
+      document.body.classList.remove('marquee-active');
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  });
 }
 
 function setupDrops() {
@@ -1174,6 +1266,8 @@ function bindEvents() {
   document.querySelectorAll('[data-dialog-cancel]').forEach((node) => node.addEventListener('click', () => closeDialog(false)));
   $('view').addEventListener('contextmenu', onContextMenu);
   $('view').addEventListener('dragstart', onDragStart);
+  bindFolderDrops();
+  bindMarquee();
   document.addEventListener('pointerdown', (event) => {
     if (!event.target.closest?.('.ctx-menu')) closeMenu();
   }, true);
