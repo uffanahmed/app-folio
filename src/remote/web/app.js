@@ -59,6 +59,7 @@ const state = {
   recent: [],
   tabs: { items: [{ path: '' }], active: 0 },
   path: '',
+  navToken: 0,
   entries: [],
   history: [],
   forward: [],
