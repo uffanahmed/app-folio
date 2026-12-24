@@ -21,7 +21,22 @@ const defaults = () => ({
   scope: { fullDisk: false, folders: defaultFolders() },
   bookmarks: [],
   recent: [],
+  settings: normalizeSettings({}),
 });
+
+const SETTING_VIEWS = ['list', 'icons', 'thumbnails', 'columns', 'gallery'];
+const SETTING_SORTS = ['name', 'modified', 'size', 'kind'];
+
+// Web preferences applied when Folio opens in a browser. Unknown values fall back to the defaults.
+function normalizeSettings(input) {
+  const source = input ?? {};
+  return {
+    view: SETTING_VIEWS.includes(source.view) ? source.view : 'list',
+    sortKey: SETTING_SORTS.includes(source.sortKey) ? source.sortKey : 'name',
+    sortDir: source.sortDir === -1 ? -1 : 1,
+    showHidden: source.showHidden === true,
+  };
+}
 
 const MAX_BOOKMARKS = 200;
 const MAX_RECENT = 15;
@@ -96,4 +111,4 @@ function createRemoteStore(file) {
   };
 }
 
-module.exports = { createRemoteStore, normalizeBookmarks, normalizeRecent, PRESET_FOLDERS };
+module.exports = { createRemoteStore, normalizeBookmarks, normalizeRecent, normalizeSettings, PRESET_FOLDERS };

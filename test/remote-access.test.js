@@ -70,6 +70,17 @@ test('recent items keep newest unique absolute paths, capped to the limit', () =
   assert.equal(result[1].isDirectory, false);
 });
 
+test('web settings fall back to defaults for unknown values', () => {
+  const { normalizeSettings } = require('../src/remote/remote-store');
+  assert.deepEqual(normalizeSettings({}), { view: 'list', sortKey: 'name', sortDir: 1, showHidden: false });
+  assert.deepEqual(normalizeSettings({ view: 'gallery', sortKey: 'size', sortDir: -1, showHidden: true }), {
+    view: 'gallery', sortKey: 'size', sortDir: -1, showHidden: true,
+  });
+  assert.deepEqual(normalizeSettings({ view: 'evil', sortKey: '../x', sortDir: 9, showHidden: 'yes' }), {
+    view: 'list', sortKey: 'name', sortDir: 1, showHidden: false,
+  });
+});
+
 test('bookmarks keep only unique absolute paths with a readable name', () => {
   const { normalizeBookmarks } = require('../src/remote/remote-store');
   assert.deepEqual(normalizeBookmarks([

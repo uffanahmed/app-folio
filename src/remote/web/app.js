@@ -30,6 +30,7 @@ const ICON_PATHS = {
   thumbnails: ['M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z'],
   columns: ['M4 4h5v16H4zM10 4h5v16h-5zM16 4h4v16h-4z'],
   gallery: ['M3 5h18v14H3z', 'M3 15l5-5 4 4 3-3 6 6', 'M15 9h.01'],
+  settings: ['M4 7h10M18 7h2M4 17h2M10 17h10', 'M14 5v4M6 15v4'],
   refresh: ['M20 11a8 8 0 1 0-2.3 5.7', 'M20 4v7h-7'],
   logout: ['M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3', 'M10 8l-4 4 4 4', 'M6 12h11'],
   download: ['M12 4v11', 'M7 10l5 5 5-5', 'M5 20h14'],
@@ -903,8 +904,64 @@ async function enter() {
   state.forward = [];
   await loadBookmarks();
   await loadRecent();
+  await loadSettings();
   await load('');
 }
+
+// Saved settings win over the browser-local preferences from the header buttons.
+async function loadSettings() {
+  try {
+    const { settings } = await api('/api/settings');
+    state.view = settings.view;
+    state.sort = { key: settings.sortKey, dir: settings.sortDir };
+    state.showHidden = settings.showHidden;
+    syncHiddenButton();
+    renderToolbar();
+  } catch (error) {
+    if (error.message !== 'Sign in required') console.warn('Could not load settings', error);
+  }
+}
+
+function openSettings() {
+  const view = h('select', { id: 'set-view' },
+    ...[['list', 'List'], ['icons', 'Icons'], ['thumbnails', 'Thumbnails'], ['columns', 'Columns'], ['gallery', 'Gallery']]
+      .map(([value, label]) => h('option', { value, text: label, selected: state.view === value })));
+  const sortKey = h('select', { id: 'set-sort' },
+    ...[['name', 'Name'], ['modified', 'Date modified'], ['size', 'Size'], ['kind', 'Kind']]
+      .map(([value, label]) => h('option', { value, text: label, selected: state.sort.key === value })));
+  const sortDir = h('select', { id: 'set-dir' },
+    h('option', { value: '1', text: 'Ascending', selected: state.sort.dir > 0 }),
+    h('option', { value: '-1', text: 'Descending', selected: state.sort.dir < 0 }));
+  const hidden = h('input', { type: 'checkbox', id: 'set-hidden', checked: state.showHidden });
+  const body = h('div', { class: 'settings-form' },
+    h('label', {}, h('span', { text: 'Default view' }), view),
+    h('label', {}, h('span', { text: 'Sort by' }), sortKey),
+    h('label', {}, h('span', { text: 'Sort order' }), sortDir),
+    h('label', { class: 'settings-check' }, hidden, h('span', { text: 'Show hidden files' })),
+    h('p', { class: 'settings-note', text: 'Settings are saved on your Mac and apply on every device.' }));
+  openDialog({ title: 'Settings', body, okLabel: 'Save' }).then(async (ok) => {
+    if (!ok) return;
+    try {
+      const { settings } = await post('/api/settings', {
+        view: view.value,
+        sortKey: sortKey.value,
+        sortDir: Number(sortDir.value),
+        showHidden: hidden.checked,
+      });
+      state.view = settings.view;
+      state.sort = { key: settings.sortKey, dir: settings.sortDir };
+      state.showHidden = settings.showHidden;
+      localStorage.setItem(VIEW_KEY, state.view);
+      localStorage.setItem(HIDDEN_KEY, state.showHidden ? '1' : '0');
+      syncHiddenButton();
+      await load(state.path);
+      toast('Settings saved');
+    } catch (error) {
+      toast(error.message, true);
+    }
+  });
+}
+
 
 /* ---------- keyboard ---------- */
 
@@ -1848,6 +1905,7 @@ function setIcons() {
     'btn-home': 'home',
     'btn-refresh': 'refresh',
     'btn-logout': 'logout',
+    'btn-settings': 'settings',
     'btn-bookmarks': 'bookmark',
     'preview-close': 'close',
     'preview-edit': 'edit',
@@ -1968,6 +2026,7 @@ function bindEvents() {
   $('btn-up').addEventListener('click', goUp);
   $('btn-home').addEventListener('click', () => navigate(''));
   $('btn-refresh').addEventListener('click', refresh);
+  $('btn-settings').addEventListener('click', openSettings);
   document.querySelectorAll('[data-view]').forEach((button) => {
     button.addEventListener('click', () => setView(button.dataset.view));
   });
