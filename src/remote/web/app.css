@@ -922,3 +922,17 @@ body.select-mode .stage { padding-bottom: 84px; }
 .trash-name { font-size: 14px; }
 .trash-origin { font-size: 12px; }
 .trash-date { font-size: 12px; white-space: nowrap; }
+
+.editor-wrap { display: flex; flex-direction: column; flex: 1; min-height: 0; align-self: stretch; width: 100%; }
+.editor { flex: 1; min-height: 240px; width: 100%; box-sizing: border-box; padding: 12px; border: 0; resize: none; background: var(--glass); color: inherit; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; tab-size: 4; }
+.editor:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+.editor-bar { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); }
+
+.picker { display: grid; gap: 8px; min-width: min(420px, 80vw); }
+.picker-nav { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.picker-path { margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.picker-list { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow-y: auto; display: grid; gap: 2px; }
+.picker-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.picker-item:hover { background: var(--glass); }
+.picker-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker-error { margin: 0; font-size: 13px; color: var(--danger); }

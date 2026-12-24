@@ -8,6 +8,7 @@ const HIDDEN_KEY = 'folio.remote.showHidden';
 const THUMB_KINDS = new Set(['image', 'video', 'pdf']);
 const KIND_LABEL = { folder: 'Folder', image: 'Image', video: 'Video', audio: 'Audio', pdf: 'PDF', text: 'Text', file: 'Document' };
 const TEXT_PREVIEW_BYTES = 262144;
+const TEXT_EDIT_BYTES = 1048576;
 const LEGACY_BOOKMARK_KEY = 'folio.remote.bookmarks';
 const DRAG_MIME = 'application/x-folio-path';
 
@@ -59,7 +60,8 @@ const state = {
   sort: { key: 'name', dir: 1 },
   focus: 0,
   previewPath: null,
-  navToken: 0,
+  previewEntry: null,
+  editing: null,
   listings: new Map(),
   selected: new Set(),
   showHidden: localStorage.getItem(HIDDEN_KEY) === '1',
@@ -685,18 +687,96 @@ function gridColumns() {
 /* ---------- preview ---------- */
 
 function openPreview(entry) {
+  if (state.editing?.dirty) {
+    toast('Save or cancel your changes first', true);
+    return;
+  }
+  state.editing = null;
   state.previewPath = entry.path;
+  state.previewEntry = entry;
   $('preview-title').textContent = entry.name;
   $('preview-download').href = `/api/file?path=${enc(entry.path)}&download=1`;
+  $('preview-edit').hidden = !(entry.kind === 'text' && entry.size <= TEXT_EDIT_BYTES);
   $('preview-body').replaceChildren(previewContent(entry));
   $('preview').hidden = false;
 }
 
 function closePreview() {
   if ($('preview').hidden) return;
+  if (state.editing?.dirty) {
+    toast('Save or cancel your changes first', true);
+    return;
+  }
+  state.editing = null;
   $('preview').hidden = true;
   $('preview-body').replaceChildren();
   state.previewPath = null;
+  state.previewEntry = null;
+}
+
+// Opens the text editor in the preview. Saving reloads the preview so it shows what is on disk.
+async function startEdit(entry) {
+  let text;
+  try {
+    const res = await fetch(`/api/file?path=${enc(entry.path)}`, { credentials: 'same-origin' });
+    if (res.status === 401) {
+      showLogin('Your session ended. Sign in again.');
+      return;
+    }
+    if (!res.ok) throw new Error('Could not open this file for editing.');
+    text = await res.text();
+  } catch (error) {
+    toast(error.message, true);
+    return;
+  }
+  if (state.previewPath !== entry.path) return;
+  const editor = h('textarea', { class: 'editor', spellcheck: 'false', 'aria-label': `Edit ${entry.name}` });
+  editor.value = text;
+  state.editing = { path: entry.path, entry, dirty: false };
+  editor.addEventListener('input', () => {
+    state.editing.dirty = true;
+  });
+  editor.addEventListener('keydown', (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      saveEdit(editor);
+    }
+  });
+  $('preview-edit').hidden = true;
+  $('preview-body').replaceChildren(h('div', { class: 'editor-wrap' },
+    editor,
+    h('div', { class: 'editor-bar' },
+      h('span', { class: 'muted', text: '⌘S to save' }),
+      h('button', { type: 'button', class: 'btn', text: 'Cancel', onclick: cancelEdit }),
+      h('button', { type: 'button', class: 'btn primary', text: 'Save', onclick: () => saveEdit(editor) }),
+    ),
+  ));
+  editor.focus();
+}
+
+async function saveEdit(editor) {
+  const editing = state.editing;
+  if (!editing) return;
+  try {
+    await post('/api/write', { path: editing.path, content: editor.value });
+    toast('Saved');
+    state.editing = null;
+    openPreview(editing.entry);
+    refresh();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+async function cancelEdit() {
+  const editing = state.editing;
+  if (!editing) return;
+  if (editing.dirty) {
+    const discard = await openDialog({ title: 'Discard changes?', body: 'Your edits to this file have not been saved.', okLabel: 'Discard', danger: true });
+    if (!discard) return;
+  }
+  state.editing = null;
+  openPreview(editing.entry);
 }
 
 function stepPreview(delta) {
@@ -758,6 +838,7 @@ async function loadText(entry, pre) {
 /* ---------- auth ---------- */
 
 function showLogin(message = '') {
+  state.editing = null;
   closePreview();
   $('app').hidden = true;
   $('login').hidden = false;
@@ -1189,6 +1270,74 @@ async function purgeTrash(ids) {
   loadTrash();
 }
 
+// Opens a folder browser in a dialog. Resolves with the chosen folder path, or null if cancelled.
+async function pickFolder(title, okLabel) {
+  let current = state.path;
+  const message = h('p', { class: 'picker-error' });
+  const location = h('p', { class: 'picker-path muted' });
+  const list = h('ul', { class: 'picker-list', 'aria-label': 'Folders' });
+  const upButton = h('button', { type: 'button', class: 'btn', text: 'Up' });
+  const go = async (dir) => {
+    try {
+      const body = await api(`/api/list?path=${enc(dir)}`);
+      current = body.path;
+      const folders = body.entries.filter((entry) => entry.isDirectory);
+      const parent = parentOf(current);
+      upButton.disabled = !parent;
+      upButton.onclick = () => go(parent);
+      location.textContent = current;
+      message.textContent = '';
+      list.replaceChildren(...(folders.length
+        ? folders.map((folder) => h('li', {},
+          h('button', { type: 'button', class: 'picker-item', onclick: () => go(folder.path) }, iconNode('folder'), h('span', { text: folder.name }))))
+        : [h('li', { class: 'muted', text: 'No folders here' })]));
+    } catch (error) {
+      message.textContent = error.message;
+    }
+  };
+  const picker = h('div', { class: 'picker' },
+    h('div', { class: 'picker-nav' }, upButton, location),
+    list,
+    message,
+  );
+  const confirmed = openDialog({ title, body: picker, okLabel });
+  await go(current);
+  return (await confirmed) ? current : null;
+}
+
+// Move to / Copy to: pick a destination folder, then transfer the given paths there.
+async function transferTo(op, paths) {
+  if (!paths.length) return;
+  const dest = await pickFolder(op === 'cut' ? 'Move to…' : 'Copy to…', op === 'cut' ? 'Move here' : 'Copy here');
+  if (!dest) return;
+  try {
+    const body = await post('/api/transfer', { op, sources: paths, dest });
+    if (op === 'cut' && state.clipboard?.paths.some((path) => paths.includes(path))) state.clipboard = null;
+    toast(`${op === 'cut' ? 'Moved' : 'Copied'} ${body.count} item${body.count === 1 ? '' : 's'}`);
+    refresh();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+async function createTextFile() {
+  if (!state.path || state.trashMode) return;
+  const input = h('input', { type: 'text', class: 'dialog-input', value: 'Untitled.txt', 'aria-label': 'File name', autocomplete: 'off', maxlength: '255' });
+  const confirmed = openDialog({ title: 'New text file', body: input, okLabel: 'Create' });
+  input.focus();
+  input.select();
+  if (!(await confirmed)) return;
+  const name = input.value.trim();
+  if (!name) return toast('Enter a file name', true);
+  try {
+    await post('/api/create-file', { dir: state.path, name });
+    toast(`Created “${name}”`);
+    load(state.path, name);
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
 async function createFolder() {
   if (!state.path) return;
   const input = h('input', { type: 'text', class: 'dialog-input', value: 'New folder', 'aria-label': 'Folder name', autocomplete: 'off', maxlength: '255' });
@@ -1522,6 +1671,7 @@ function onContextMenu(event) {
   if (!node) {
     showMenu(event.clientX, event.clientY, [
       { label: 'New folder', icon: 'newFolder', disabled: !state.path || state.trashMode, run: createFolder },
+      { label: 'New text file', icon: 'file', disabled: !state.path || state.trashMode, run: createTextFile },
       { label: 'Paste', icon: 'paste', disabled: !state.clipboard || !state.path || state.trashMode, run: () => paste() },
       { separator: true },
       { label: 'Upload files…', icon: 'upload', disabled: !state.path || state.trashMode, run: () => $('file-input').click() },
@@ -1547,6 +1697,8 @@ function onContextMenu(event) {
   items.push({ label: 'Cut', icon: 'cut', run: () => clipboardKey('cut') });
   items.push({ label: 'Paste', icon: 'paste', disabled: !state.clipboard || !folderTarget, run: () => paste(folderTarget) });
   items.push({ label: entries.length > 1 ? `Duplicate ${entries.length} items` : 'Duplicate', icon: 'duplicate', run: () => duplicatePaths(selectedPaths()) });
+  items.push({ label: 'Move to…', icon: 'cut', disabled: state.trashMode, run: () => transferTo('cut', selectedPaths()) });
+  items.push({ label: 'Copy to…', icon: 'copy', disabled: state.trashMode, run: () => transferTo('copy', selectedPaths()) });
   if (single) {
     items.push({ separator: true });
     items.push({ label: 'Rename', icon: 'edit', run: () => renameEntry(single) });
@@ -1615,6 +1767,7 @@ function setIcons() {
     'btn-logout': 'logout',
     'btn-bookmarks': 'bookmark',
     'preview-close': 'close',
+    'preview-edit': 'edit',
     'preview-download': 'download',
   };
   for (const [id, name] of Object.entries(named)) $(id).innerHTML = svg(ICON_PATHS[name]);
@@ -1633,6 +1786,7 @@ function bindEvents() {
     ]);
   });
   $('btn-newfolder').addEventListener('click', createFolder);
+  $('preview-edit').addEventListener('click', () => state.previewEntry && startEdit(state.previewEntry));
   $('btn-undo').addEventListener('click', undo);
   $('btn-trash').addEventListener('click', () => (state.trashMode ? navigate(state.path) : openTrash()));
   $('btn-hidden').addEventListener('click', toggleHidden);

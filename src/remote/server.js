@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { pipeline } = require('node:stream/promises');
 const { isPathAllowed, enabledRoots, isShareRoot } = require('./access-rules');
-const { listDirectory, searchDirectory, parseRange, mimeOf } = require('./browse');
+const { listDirectory, searchDirectory, parseRange, mimeOf, kindOf } = require('./browse');
 const { splitRelativeName, openAvailableFile, transferEntry, moveEntry, describeEntry, isSameOrInside } = require('./files');
 
 const UNDO_LIMIT = 30;
@@ -18,6 +18,7 @@ const MAX_FAILED_LOGINS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000;
 const MAX_BODY_BYTES = 4096;
 const MAX_ACTION_BYTES = 256 * 1024;
+const MAX_TEXT_EDIT_BYTES = 1024 * 1024;
 const MAX_ACTION_ITEMS = 500;
 const ZIP_BIN = '/usr/bin/zip';
 const ASSET_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -233,6 +234,35 @@ function createRemoteServer(deps) {
     sendJson(res, 200, { ok: true, name });
   }
 
+  async function handleCreateFile(req, res) {
+    const body = await readJson(req);
+    const dir = await authorizedPath(body.dir);
+    if (!(await fsp.stat(dir)).isDirectory()) throw new HttpError(400, 'Not a folder');
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    if (!name || name === '.' || name === '..' || /[\\/\0]/.test(name)) throw new HttpError(400, 'Invalid file name');
+    try {
+      await fsp.writeFile(path.join(dir, name), '', { flag: 'wx' });
+    } catch (error) {
+      if (error.code === 'EEXIST') throw new HttpError(409, 'A file or folder with this name already exists');
+      throw new HttpError(400, 'Could not create file');
+    }
+    sendJson(res, 200, { ok: true, name });
+  }
+
+  // Saves edited text. Only text files that fit the editor's size limit can be written from the web view.
+  async function handleWriteText(req, res) {
+    const body = await readJson(req, MAX_TEXT_EDIT_BYTES * 2);
+    const file = await authorizedPath(body.path);
+    const stats = await fsp.stat(file);
+    if (!stats.isFile()) throw new HttpError(400, 'Not a file');
+    if (kindOf(path.basename(file), false) !== 'text') throw new HttpError(400, 'Only text files can be edited');
+    if (stats.size > MAX_TEXT_EDIT_BYTES) throw new HttpError(413, 'This file is too large to edit in the web view');
+    if (typeof body.content !== 'string') throw new HttpError(400, 'Missing content');
+    if (Buffer.byteLength(body.content, 'utf8') > MAX_TEXT_EDIT_BYTES) throw new HttpError(413, 'This text is too large to save here');
+    await fsp.writeFile(file, body.content, 'utf8');
+    sendJson(res, 200, { ok: true });
+  }
+
   async function handleRename(req, res) {
     const body = await readJson(req);
     const source = await resolveEntry(body.path);
@@ -412,6 +442,8 @@ function createRemoteServer(deps) {
     if (req.method === 'POST' && url.pathname === '/api/transfer') return handleTransfer(req, res);
     if (req.method === 'POST' && url.pathname === '/api/trash') return handleTrash(req, res);
     if (req.method === 'POST' && url.pathname === '/api/mkdir') return handleMkdir(req, res);
+    if (req.method === 'POST' && url.pathname === '/api/create-file') return handleCreateFile(req, res);
+    if (req.method === 'POST' && url.pathname === '/api/write') return handleWriteText(req, res);
     if (req.method === 'POST' && url.pathname === '/api/rename') return handleRename(req, res);
     if (req.method === 'POST' && url.pathname === '/api/duplicate') return handleDuplicate(req, res);
     if (req.method === 'POST' && url.pathname === '/api/undo') return handleUndo(req, res);
