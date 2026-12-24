@@ -20,10 +20,27 @@ const defaults = () => ({
   port: 8844,
   scope: { fullDisk: false, folders: defaultFolders() },
   bookmarks: [],
+  recent: [],
 });
 
 const MAX_BOOKMARKS = 200;
+const MAX_RECENT = 15;
 const MAX_PATH_LENGTH = 4096;
+
+// Recently opened items, newest first. Kept on the Mac so every signed-in browser shows the same list.
+function normalizeRecent(list) {
+  const result = [];
+  const seen = new Set();
+  for (const item of list) {
+    if (result.length >= MAX_RECENT) break;
+    if (typeof item?.path !== 'string' || !path.isAbsolute(item.path)) continue;
+    if (item.path.length > MAX_PATH_LENGTH || item.path.includes('\0') || seen.has(item.path)) continue;
+    seen.add(item.path);
+    const name = typeof item.name === 'string' ? item.name.trim().slice(0, 255) : '';
+    result.push({ path: item.path, name: name || path.basename(item.path) || item.path, isDirectory: item.isDirectory === true });
+  }
+  return result;
+}
 
 // Bookmarks are shared by every browser that signs in, so only absolute paths with a display name are kept.
 function normalizeBookmarks(list) {
@@ -79,4 +96,4 @@ function createRemoteStore(file) {
   };
 }
 
-module.exports = { createRemoteStore, normalizeBookmarks, PRESET_FOLDERS };
+module.exports = { createRemoteStore, normalizeBookmarks, normalizeRecent, PRESET_FOLDERS };

@@ -56,6 +56,20 @@ test('remote store persists scope across instances', () => {
   }
 });
 
+test('recent items keep newest unique absolute paths, capped to the limit', () => {
+  const { normalizeRecent } = require('../src/remote/remote-store');
+  const many = Array.from({ length: 20 }, (_, i) => ({ path: `/Users/me/Docs/${i}.txt`, name: `${i}.txt` }));
+  const result = normalizeRecent([
+    { path: '/Users/me/Downloads', name: 'Downloads', isDirectory: true },
+    { path: '/Users/me/Downloads', name: 'again', isDirectory: true },
+    { path: 'relative/file', name: 'nope' },
+    ...many,
+  ]);
+  assert.deepEqual(result[0], { path: '/Users/me/Downloads', name: 'Downloads', isDirectory: true });
+  assert.equal(result.length, 15);
+  assert.equal(result[1].isDirectory, false);
+});
+
 test('bookmarks keep only unique absolute paths with a readable name', () => {
   const { normalizeBookmarks } = require('../src/remote/remote-store');
   assert.deepEqual(normalizeBookmarks([

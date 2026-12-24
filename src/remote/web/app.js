@@ -29,6 +29,7 @@ const ICON_PATHS = {
   icons: ['M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'],
   thumbnails: ['M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z'],
   columns: ['M4 4h5v16H4zM10 4h5v16h-5zM16 4h4v16h-4z'],
+  gallery: ['M3 5h18v14H3z', 'M3 15l5-5 4 4 3-3 6 6', 'M15 9h.01'],
   refresh: ['M20 11a8 8 0 1 0-2.3 5.7', 'M20 4v7h-7'],
   logout: ['M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3', 'M10 8l-4 4 4 4', 'M6 12h11'],
   download: ['M12 4v11', 'M7 10l5 5 5-5', 'M5 20h14'],
@@ -52,6 +53,7 @@ const state = {
   roots: [],
   places: [],
   bookmarks: [],
+  recent: [],
   path: '',
   entries: [],
   history: [],
@@ -270,6 +272,7 @@ function navigate(target, focusName = null) {
   if (target === state.path && !state.trashMode) return;
   state.history.push(state.path);
   state.forward = [];
+  if (target) recordRecent(target);
   load(target, focusName);
 }
 
@@ -568,7 +571,7 @@ function renderView() {
     return;
   }
   setStatus('');
-  view.replaceChildren(state.view === 'list' ? listNode(items) : gridNode(items, state.view === 'thumbnails'));
+  view.replaceChildren(state.view === 'gallery' ? galleryNode(items) : state.view === 'list' ? listNode(items) : gridNode(items, state.view === 'thumbnails'));
   markFocus();
 }
 
@@ -673,8 +676,54 @@ function markFocus() {
     node.classList.toggle('is-cut', cut.has(node.dataset.path));
   });
   view.querySelector('.is-focus')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (state.view === 'gallery') renderGalleryStage();
   renderSelectBar();
 }
+
+function galleryNode(items) {
+  const stage = h('div', { class: 'gallery-stage' });
+  const strip = items.map((entry, index) => h('div', {
+    class: 'gallery-thumb',
+    'data-index': index,
+    ...entryAttrs(entry),
+    title: entry.name,
+    onclick: (event) => pick(index, event),
+    ondblclick: () => activate(index),
+  }, art(entry, true)));
+  return h('div', { class: 'gallery' }, stage, h('div', { class: 'gallery-strip' }, ...strip));
+}
+
+// Shows the focused entry large. Videos use native controls, and images fall back to an icon if they fail to load.
+function renderGalleryStage() {
+  const stage = $('view').querySelector('.gallery-stage');
+  if (!stage) return;
+  const entry = visible()[state.focus];
+  if (!entry) {
+    stage.replaceChildren();
+    return;
+  }
+  const src = `/api/file?path=${enc(entry.path)}`;
+  let media;
+  if (entry.isDirectory) {
+    media = h('div', { class: 'gallery-icon' }, iconNode('folder'));
+  } else if (entry.kind === 'image') {
+    media = h('img', { class: 'gallery-media', src, alt: entry.name });
+    media.addEventListener('error', () => media.replaceWith(h('div', { class: 'gallery-icon' }, iconNode(entry.kind))));
+  } else if (entry.kind === 'video') {
+    media = h('video', { class: 'gallery-media', src, controls: true, muted: true, preload: 'metadata' });
+  } else {
+    media = h('div', { class: 'gallery-icon' }, iconNode(entry.kind));
+  }
+  const open = () => (entry.isDirectory ? navigate(entry.path) : openPreview(entry));
+  stage.replaceChildren(
+    h('div', { class: 'gallery-view', onclick: open, title: entry.isDirectory ? 'Open folder' : 'Open preview' }, media),
+    h('div', { class: 'gallery-caption' },
+      h('span', { class: 'label', text: entry.name }),
+      h('span', { class: 'muted', text: entry.isDirectory ? KIND_LABEL.folder : `${KIND_LABEL[entry.kind] ?? 'File'} · ${formatBytes(entry.size)}` })));
+  // Video controls must not open the preview, so clicks on the player are ignored.
+  stage.querySelector('video')?.addEventListener('click', (event) => event.stopPropagation());
+}
+
 
 function gridColumns() {
   const items = [...$('view').querySelectorAll('[data-index]')];
@@ -691,6 +740,7 @@ function openPreview(entry) {
     toast('Save or cancel your changes first', true);
     return;
   }
+  if (!entry.isDirectory) recordRecent(entry.path);
   state.editing = null;
   state.previewPath = entry.path;
   state.previewEntry = entry;
@@ -852,6 +902,7 @@ async function enter() {
   state.history = [];
   state.forward = [];
   await loadBookmarks();
+  await loadRecent();
   await load('');
 }
 
@@ -1443,6 +1494,38 @@ function renderBookmarks() {
   $('bookmarks').replaceChildren(...buildBookmarkNodes(saved));
   $('bookmarks-menu').replaceChildren(...buildBookmarkNodes(saved));
 }
+
+// Recent items are kept on the Mac, like bookmarks, so every signed-in device shows the same list.
+async function loadRecent() {
+  try {
+    state.recent = (await api('/api/recent')).recent;
+  } catch (error) {
+    toast(error.message, true);
+  }
+  renderRecent();
+}
+
+async function recordRecent(path) {
+  try {
+    state.recent = (await post('/api/recent', { path })).recent;
+    renderRecent();
+  } catch {
+    // Recording is best-effort and should never interrupt browsing.
+  }
+}
+
+function renderRecent() {
+  const build = () => state.recent.map((item) => h('li', { class: 'bookmark', title: item.path },
+    h('button', {
+      type: 'button',
+      class: 'bookmark-open',
+      onclick: () => (item.isDirectory ? navigate(item.path) : navigate(parentOf(item.path), item.name)),
+    }, iconNode(item.isDirectory ? 'folder' : 'file'), h('span', { class: 'label', text: item.name }))));
+  $('recent-hint').hidden = state.recent.length > 0;
+  $('recent').replaceChildren(...build());
+  $('recent-menu').replaceChildren(...build());
+}
+
 
 function toggleBookmarks(open = $('bm-panel').hidden) {
   $('bm-panel').hidden = !open;

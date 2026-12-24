@@ -457,6 +457,14 @@ function createRemoteServer(deps) {
     }
 
     if (url.pathname === '/api/bookmarks') return sendJson(res, 200, { bookmarks: deps.getBookmarks() });
+    if (req.method === 'POST' && url.pathname === '/api/recent') {
+      const body = await readJson(req, MAX_ACTION_BYTES);
+      const real = await authorizedPath(body.path);
+      const stats = await fsp.stat(real);
+      const recent = deps.addRecent({ path: real, name: path.basename(real), isDirectory: stats.isDirectory() });
+      return sendJson(res, 200, { recent });
+    }
+    if (url.pathname === '/api/recent') return sendJson(res, 200, { recent: deps.getRecent() });
     if (url.pathname === '/api/roots') {
       const scope = deps.getScope();
       const roots = scope.fullDisk
