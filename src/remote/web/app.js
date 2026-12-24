@@ -780,11 +780,17 @@ async function renderColumns() {
   const token = state.navToken;
   const chain = ancestry();
   const columns = [{ entries: state.roots.map(rootEntry), selected: chain[0] ?? null, last: chain.length === 0 }];
-  for (let i = 0; i < chain.length; i += 1) {
-    const last = i === chain.length - 1;
-    const entries = last ? visible() : sortEntries((await listing(chain[i])));
-    if (token !== state.navToken) return;
-    columns.push({ entries, selected: last ? null : chain[i + 1], last });
+  try {
+    for (let i = 0; i < chain.length; i += 1) {
+      const last = i === chain.length - 1;
+      const entries = last ? visible() : sortEntries((await listing(chain[i])));
+      if (token !== state.navToken) return;
+      columns.push({ entries, selected: last ? null : chain[i + 1], last });
+    }
+  } catch (error) {
+    // A folder in the chain could not be listed. Show why instead of staying on "Loading…".
+    if (token === state.navToken) setStatus(error.message, true);
+    return;
   }
   if (token !== state.navToken) return;
   if (!visible().length) setStatus(state.path === '' ? 'No shared locations yet.' : 'This folder is empty.');
@@ -802,10 +808,13 @@ async function renderColumns() {
 
 async function listing(dir) {
   if (!state.listings.has(dir)) {
-    state.listings.set(dir, api(listUrl(dir)).then((body) => {
+    const request = api(listUrl(dir)).then((body) => {
       remember(body.entries);
       return body.entries;
-    }));
+    });
+    state.listings.set(dir, request);
+    // Failed listings are not cached, so a later refresh can retry them.
+    request.catch(() => state.listings.delete(dir));
   }
   return state.listings.get(dir);
 }
