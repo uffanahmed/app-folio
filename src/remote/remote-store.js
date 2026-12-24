@@ -75,6 +75,8 @@ function normalizeTabs(input) {
 
 const SETTING_VIEWS = ['list', 'icons', 'thumbnails', 'columns', 'gallery'];
 const SETTING_SORTS = ['name', 'modified', 'size', 'kind'];
+const SETTING_THEMES = ['system', 'light', 'dark'];
+const SETTING_GROUPS = ['none', 'kind', 'date'];
 
 // Web preferences applied when Folio opens in a browser. Unknown values fall back to the defaults.
 function normalizeSettings(input) {
@@ -84,6 +86,8 @@ function normalizeSettings(input) {
     sortKey: SETTING_SORTS.includes(source.sortKey) ? source.sortKey : 'name',
     sortDir: source.sortDir === -1 ? -1 : 1,
     showHidden: source.showHidden === true,
+    theme: SETTING_THEMES.includes(source.theme) ? source.theme : 'system',
+    groupBy: SETTING_GROUPS.includes(source.groupBy) ? source.groupBy : 'none',
   };
 }
 

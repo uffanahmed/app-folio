@@ -70,6 +70,8 @@ const state = {
   listings: new Map(),
   selected: new Set(),
   showHidden: localStorage.getItem(HIDDEN_KEY) === '1',
+  theme: 'system',
+  groupBy: 'none',
   known: new Map(),
   clipboard: null,
   query: '',
@@ -220,7 +222,52 @@ function sortEntries(list) {
     size: (a, b) => a.size - b.size || byName(a, b),
     kind: (a, b) => KIND_LABEL[a.kind].localeCompare(KIND_LABEL[b.kind]) || byName(a, b),
   }[key];
-  return [...list].sort((a, b) => (b.isDirectory - a.isDirectory) || dir * compare(a, b));
+  const rank = state.groupBy === 'none' ? null : groupRank;
+  return [...list].sort((a, b) => {
+    if (b.isDirectory !== a.isDirectory) return b.isDirectory - a.isDirectory;
+    if (rank) {
+      const ra = rank(a);
+      const rb = rank(b);
+      if (ra !== rb) return dir * (ra < rb ? -1 : 1);
+    }
+    return dir * compare(a, b);
+  });
+}
+
+const DATE_GROUPS = ['Today', 'Yesterday', 'Previous 7 days', 'Previous 30 days', 'Older'];
+
+// Group order for the current setting: kind label, or how recently the item changed.
+function groupRank(entry) {
+  if (state.groupBy === 'kind') return KIND_LABEL[entry.kind];
+  const day = 24 * 60 * 60 * 1000;
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (entry.modifiedMs >= start) return 0;
+  if (entry.modifiedMs >= start - day) return 1;
+  if (entry.modifiedMs >= start - 6 * day) return 2;
+  if (entry.modifiedMs >= start - 29 * day) return 3;
+  return 4;
+}
+
+function groupLabel(entry) {
+  return state.groupBy === 'date' ? DATE_GROUPS[groupRank(entry)] : groupRank(entry);
+}
+
+// Inserts a heading whenever the group changes. Items stay in one flat order, so keyboard indexes still match visible().
+function withGroupHeads(items, build) {
+  const nodes = [];
+  let last = null;
+  items.forEach((entry, index) => {
+    if (state.groupBy !== 'none') {
+      const label = groupLabel(entry);
+      if (label !== last) {
+        nodes.push(h('div', { class: 'group-head', text: label }));
+        last = label;
+      }
+    }
+    nodes.push(build(entry, index));
+  });
+  return nodes;
 }
 
 // The entries the current view shows, in display order. Keyboard focus indexes into this list.
@@ -691,8 +738,7 @@ function listNode(items) {
     sortHead('modified', 'Date Modified'),
     sortHead('size', 'Size'),
     sortHead('kind', 'Kind'));
-  const rows = items.map((entry, index) => h('div', {
-    class: 'row',
+  const rows = withGroupHeads(items, (entry, index) => h('div', {
     'data-index': index,
     ...entryAttrs(entry),
     onclick: (event) => pick(index, event),
@@ -706,8 +752,7 @@ function listNode(items) {
 }
 
 function gridNode(items, thumbs) {
-  const tiles = items.map((entry, index) => h('div', {
-    class: 'tile',
+  const tiles = withGroupHeads(items, (entry, index) => h('div', {
     'data-index': index,
     ...entryAttrs(entry),
     title: entry.name,
@@ -1016,11 +1061,21 @@ async function loadSettings() {
     state.view = settings.view;
     state.sort = { key: settings.sortKey, dir: settings.sortDir };
     state.showHidden = settings.showHidden;
+    state.theme = settings.theme;
+    state.groupBy = settings.groupBy;
+    applyTheme();
     syncHiddenButton();
     renderToolbar();
   } catch (error) {
     if (error.message !== 'Sign in required') console.warn('Could not load settings', error);
   }
+}
+
+// "system" removes the attribute so the CSS media query decides.
+function applyTheme() {
+  const root = document.documentElement;
+  if (state.theme === 'system') delete root.dataset.theme;
+  else root.dataset.theme = state.theme;
 }
 
 function openSettings() {
@@ -1033,12 +1088,20 @@ function openSettings() {
   const sortDir = h('select', { id: 'set-dir' },
     h('option', { value: '1', text: 'Ascending', selected: state.sort.dir > 0 }),
     h('option', { value: '-1', text: 'Descending', selected: state.sort.dir < 0 }));
+  const theme = h('select', { id: 'set-theme' },
+    ...[['system', 'Match system'], ['light', 'Light'], ['dark', 'Dark']]
+      .map(([value, label]) => h('option', { value, text: label, selected: state.theme === value })));
+  const groupBy = h('select', { id: 'set-group' },
+    ...[['none', 'None'], ['kind', 'Kind'], ['date', 'Date modified']]
+      .map(([value, label]) => h('option', { value, text: label, selected: state.groupBy === value })));
   const hidden = h('input', { type: 'checkbox', id: 'set-hidden', checked: state.showHidden });
   const shareBox = h('div', { class: 'share-admin' });
   const body = h('div', { class: 'settings-form' },
     h('label', {}, h('span', { text: 'Default view' }), view),
     h('label', {}, h('span', { text: 'Sort by' }), sortKey),
     h('label', {}, h('span', { text: 'Sort order' }), sortDir),
+    h('label', {}, h('span', { text: 'Group by' }), groupBy),
+    h('label', {}, h('span', { text: 'Theme' }), theme),
     h('label', { class: 'settings-check' }, hidden, h('span', { text: 'Show hidden files' })),
     h('p', { class: 'settings-note', text: 'Settings are saved on your Mac and apply on every device.' }),
     shareBox);
@@ -1052,10 +1115,15 @@ function openSettings() {
         sortKey: sortKey.value,
         sortDir: Number(sortDir.value),
         showHidden: hidden.checked,
+        theme: theme.value,
+        groupBy: groupBy.value,
       });
       state.view = settings.view;
       state.sort = { key: settings.sortKey, dir: settings.sortDir };
       state.showHidden = settings.showHidden;
+      state.theme = settings.theme;
+      state.groupBy = settings.groupBy;
+      applyTheme();
       localStorage.setItem(VIEW_KEY, state.view);
       localStorage.setItem(HIDDEN_KEY, state.showHidden ? '1' : '0');
       syncHiddenButton();
@@ -1079,12 +1147,23 @@ const EXPIRY_OPTIONS = [
   ['custom', 'Pick a date…', null],
 ];
 
-async function copyText(text) {
+async function copyText(text, message = 'Link copied') {
   try {
     await navigator.clipboard.writeText(text);
-    toast('Link copied');
+    toast(message);
   } catch {
-    toast('Could not copy. Select the link and copy it manually.', true);
+    // navigator.clipboard is undefined on plain-HTTP LAN addresses, so fall back to a hidden textarea.
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.setAttribute('readonly', '');
+    field.style.position = 'fixed';
+    field.style.opacity = '0';
+    document.body.appendChild(field);
+    field.select();
+    const copied = document.execCommand('copy');
+    field.remove();
+    if (copied) toast(message);
+    else toast('Could not copy. Select the text and copy it manually.', true);
   }
 }
 
@@ -1218,6 +1297,11 @@ function onKeyDown(event) {
   else if (event.altKey && key === 'ArrowRight') goForward();
   else if (mod && key === 'ArrowUp') goUp();
   else if (mod && key === 'ArrowDown') activateFocused();
+  else if (mod && key.toLowerCase() === 'c' && event.shiftKey) {
+    const single = selectedEntries();
+    if (single.length === 1) copyText(single[0].path, 'Path copied');
+    else handled = false;
+  }
   else if (mod && key === 'c') handled = clipboardKey('copy');
   else if (mod && key === 'x') handled = clipboardKey('cut');
   else if (mod && key === 'v') paste();
@@ -2076,6 +2160,7 @@ function onContextMenu(event) {
     items.push({ label: 'Rename', icon: 'edit', run: () => renameEntry(single) });
     items.push({ label: 'Info', icon: 'info', run: () => showInfo(single) });
     items.push({ label: 'Share link', icon: 'link', disabled: state.trashMode, run: () => openShareDialog(single) });
+    items.push({ label: 'Copy path', icon: 'copy', run: () => copyText(single.path, 'Path copied') });
   }
   const folders = entries.filter((entry) => entry.isDirectory);
   if (folders.length) {

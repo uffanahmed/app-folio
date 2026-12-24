@@ -72,12 +72,12 @@ test('recent items keep newest unique absolute paths, capped to the limit', () =
 
 test('web settings fall back to defaults for unknown values', () => {
   const { normalizeSettings } = require('../src/remote/remote-store');
-  assert.deepEqual(normalizeSettings({}), { view: 'list', sortKey: 'name', sortDir: 1, showHidden: false });
-  assert.deepEqual(normalizeSettings({ view: 'gallery', sortKey: 'size', sortDir: -1, showHidden: true }), {
-    view: 'gallery', sortKey: 'size', sortDir: -1, showHidden: true,
+  assert.deepEqual(normalizeSettings({}), { view: 'list', sortKey: 'name', sortDir: 1, showHidden: false, theme: 'system', groupBy: 'none' });
+  assert.deepEqual(normalizeSettings({ view: 'gallery', sortKey: 'size', sortDir: -1, showHidden: true, theme: 'dark', groupBy: 'date' }), {
+    view: 'gallery', sortKey: 'size', sortDir: -1, showHidden: true, theme: 'dark', groupBy: 'date',
   });
-  assert.deepEqual(normalizeSettings({ view: 'evil', sortKey: '../x', sortDir: 9, showHidden: 'yes' }), {
-    view: 'list', sortKey: 'name', sortDir: 1, showHidden: false,
+  assert.deepEqual(normalizeSettings({ view: 'evil', sortKey: '../x', sortDir: 9, showHidden: 'yes', theme: 'neon', groupBy: 'size' }), {
+    view: 'list', sortKey: 'name', sortDir: 1, showHidden: false, theme: 'system', groupBy: 'none',
   });
 });
 
