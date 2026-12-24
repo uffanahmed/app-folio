@@ -829,6 +829,16 @@ button, input { font: inherit; color: inherit; }
   font: inherit;
 }
 .dialog-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.dialog-hint { margin: 6px 0; font-size: 13px; opacity: 0.75; }
+.bulk-preview {
+  max-height: 220px;
+  overflow: auto;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.bulk-preview li { padding: 3px 0; overflow-wrap: anywhere; }
 
 /* ---------- responsive ---------- */
 

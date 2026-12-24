@@ -4,7 +4,8 @@ const os = require('node:os');
 const path = require('node:path');
 const https = require('node:https');
 const crypto = require('node:crypto');
-const { spawn } = require('node:child_process');
+const { spawn, execFile } = require('node:child_process');
+const { promisify } = require('node:util');
 const { pipeline } = require('node:stream/promises');
 const { isPathAllowed, enabledRoots, isShareRoot } = require('./access-rules');
 const { listDirectory, searchDirectory, parseRange, mimeOf, kindOf } = require('./browse');
@@ -23,6 +24,9 @@ const MAX_ACTION_BYTES = 256 * 1024;
 const MAX_TEXT_EDIT_BYTES = 1024 * 1024;
 const MAX_ACTION_ITEMS = 500;
 const ZIP_BIN = '/usr/bin/zip';
+const UNZIP_BIN = '/usr/bin/unzip';
+const ARCHIVE_TIMEOUT_MS = 10 * 60 * 1000;
+const execFileAsync = promisify(execFile);
 const ASSET_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const SECURITY_HEADERS = {
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'",
@@ -307,6 +311,53 @@ function createRemoteServer(deps) {
     sendJson(res, 200, { ok: true, count: sources.length });
   }
 
+  // First free "<base><ext>", then "<base> 2<ext>", and so on.
+  async function uniqueSiblingPath(dir, base, ext) {
+    for (let i = 1; ; i += 1) {
+      const target = path.join(dir, i === 1 ? `${base}${ext}` : `${base} ${i}${ext}`);
+      if (!(await exists(target))) return target;
+    }
+  }
+
+  async function handleArchive(req, res) {
+    const body = await readJson(req, MAX_ACTION_BYTES);
+    const sources = [];
+    for (const raw of requireList(body.paths)) {
+      const source = await resolveEntry(raw);
+      if (isShareRoot(source, deps.getScope())) throw new HttpError(400, 'Shared folders cannot be zipped');
+      sources.push(source);
+    }
+    const parent = path.dirname(sources[0]);
+    if (sources.some((source) => path.dirname(source) !== parent)) throw new HttpError(400, 'Choose items in the same folder to zip');
+    const base = sources.length === 1 ? path.basename(sources[0]) : 'Archive';
+    const target = await uniqueSiblingPath(parent, base, '.zip');
+    try {
+      await execFileAsync(ZIP_BIN, ['-r', '-q', target, ...sources.map((source) => `./${path.basename(source)}`)], { cwd: parent, timeout: ARCHIVE_TIMEOUT_MS });
+    } catch {
+      await fsp.rm(target, { force: true }).catch(() => {});
+      throw new HttpError(500, 'Could not create the zip');
+    }
+    recordUndo({ type: 'copy', to: target });
+    sendJson(res, 200, { ok: true, name: path.basename(target) });
+  }
+
+  async function handleExtract(req, res) {
+    const body = await readJson(req);
+    const source = await resolveEntry(body.path);
+    if (!/\.zip$/i.test(source) || !(await fsp.stat(source)).isFile()) throw new HttpError(400, 'Only .zip files can be extracted');
+    const target = await uniqueSiblingPath(path.dirname(source), path.basename(source).replace(/\.zip$/i, ''), '');
+    await fsp.mkdir(target);
+    try {
+      // -n never overwrites, and unzip strips absolute and ".." entry paths.
+      await execFileAsync(UNZIP_BIN, ['-q', '-n', source, '-d', target], { timeout: ARCHIVE_TIMEOUT_MS });
+    } catch {
+      await fsp.rm(target, { recursive: true, force: true }).catch(() => {});
+      throw new HttpError(400, 'Could not extract this zip');
+    }
+    recordUndo({ type: 'copy', to: target });
+    sendJson(res, 200, { ok: true, name: path.basename(target) });
+  }
+
   // Deleted items go to Folio Trash, not the Mac Trash, so they can be restored from the web view.
   async function handleTrash(req, res) {
     const body = await readJson(req, MAX_ACTION_BYTES);
@@ -456,6 +507,8 @@ function createRemoteServer(deps) {
     if (req.method === 'POST' && url.pathname === '/api/write') return handleWriteText(req, res);
     if (req.method === 'POST' && url.pathname === '/api/rename') return handleRename(req, res);
     if (req.method === 'POST' && url.pathname === '/api/duplicate') return handleDuplicate(req, res);
+    if (req.method === 'POST' && url.pathname === '/api/archive') return handleArchive(req, res);
+    if (req.method === 'POST' && url.pathname === '/api/extract') return handleExtract(req, res);
     if (req.method === 'POST' && url.pathname === '/api/undo') return handleUndo(req, res);
     if (req.method === 'POST' && url.pathname === '/api/trash/restore') return handleTrashRestore(req, res);
     if (req.method === 'POST' && url.pathname === '/api/trash/delete') return handleTrashDelete(req, res);

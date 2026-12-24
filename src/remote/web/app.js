@@ -49,6 +49,7 @@ const ICON_PATHS = {
   select: ['M4 4h16v16H4z', 'M8 12.5l3 3 5-6'],
   undo: ['M9 14L4 9l5-5', 'M4 9h10.5a5.5 5.5 0 0 1 0 11H11'],
   link: ['M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1', 'M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1'],
+  archive: ['M3 4h18v4H3z', 'M5 8v12h14V8', 'M10 12h4'],
 };
 
 const state = {
@@ -1483,11 +1484,15 @@ async function showInfo(entry) {
     const rows = [
       ['Name', info.name],
       ['Kind', KIND_LABEL[info.kind] ?? info.kind],
-      ['Size', info.isDirectory ? `${info.items ?? 0} items` : formatBytes(info.size)],
+      ['Size', info.isDirectory ? `${info.itemCount ?? 0} items` : formatBytes(info.size)],
+      ['Extension', info.extension || '—'],
+      ['Permissions', info.permissions],
       ['Path', info.path],
       ['Created', formatDate(info.createdMs)],
       ['Modified', formatDate(info.modifiedMs)],
-    ];
+      ['Accessed', formatDate(info.accessedMs)],
+      info.linkTarget ? ['Link target', info.linkTarget] : null,
+    ].filter(Boolean);
     const list = h('dl', { class: 'info-list' }, ...rows.flatMap(([label, value]) => [
       h('dt', { text: label }),
       h('dd', { text: String(value) }),
@@ -1560,6 +1565,91 @@ async function duplicatePaths(paths) {
     refresh();
   } catch (error) {
     toast(error.message, true);
+  }
+}
+
+async function zipPaths(paths) {
+  if (!paths.length) return;
+  try {
+    const result = await post('/api/archive', { paths });
+    toast(`Created “${result.name}”`);
+    refresh();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+async function extractEntry(entry) {
+  try {
+    const result = await post('/api/extract', { path: entry.path });
+    toast(`Extracted to “${result.name}”`);
+    refresh();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+// {name} = name without extension, {ext} = extension without dot, {n} = 1-based position.
+function expandRenamePattern(pattern, entry, index) {
+  const dot = entry.isDirectory ? -1 : entry.name.lastIndexOf('.');
+  const base = dot > 0 ? entry.name.slice(0, dot) : entry.name;
+  const ext = dot > 0 ? entry.name.slice(dot + 1) : '';
+  return pattern.replaceAll('{name}', base).replaceAll('{ext}', ext).replaceAll('{n}', String(index + 1)).trim();
+}
+
+// Rejects names that collide with each other or with any existing sibling, so the sequential renames never fail midway.
+function planBulkRename(entries, pattern) {
+  if (!pattern.trim()) return { error: 'Enter a pattern' };
+  const existing = new Set(state.entries.map((entry) => entry.name));
+  const plan = [];
+  const seen = new Set();
+  for (const [index, entry] of entries.entries()) {
+    const name = expandRenamePattern(pattern, entry, index);
+    if (!name || name === '.' || name === '..' || /[/\\]/.test(name)) return { error: `“${name}” is not a valid name` };
+    if (name === entry.name) continue;
+    if (seen.has(name)) return { error: `More than one item would be named “${name}”` };
+    if (existing.has(name)) return { error: `“${name}” already exists in this folder` };
+    seen.add(name);
+    plan.push({ entry, name });
+  }
+  return { plan };
+}
+
+async function bulkRename(entries) {
+  const input = h('input', { type: 'text', class: 'dialog-input', value: '{name} {n}', 'aria-label': 'Rename pattern', autocomplete: 'off', maxlength: '255' });
+  const message = h('p', { class: 'dialog-hint', role: 'status' });
+  const preview = h('ul', { class: 'bulk-preview' });
+  const body = h('div', {},
+    h('p', { class: 'dialog-hint', text: '{name} is the name without extension, {ext} the extension and {n} the position (starting at 1).' }),
+    input,
+    message,
+    preview);
+  const update = () => {
+    const result = planBulkRename(entries, input.value);
+    message.textContent = result.error ?? `${result.plan.length} of ${entries.length} will be renamed`;
+    preview.replaceChildren(...entries.slice(0, 50).map((entry, index) => h('li', { text: `${entry.name} → ${expandRenamePattern(input.value, entry, index)}` })));
+    $('dialog-ok').disabled = Boolean(result.error);
+  };
+  input.addEventListener('input', update);
+  const confirmed = openDialog({ title: `Rename ${entries.length} items`, body, okLabel: 'Rename all' });
+  update();
+  input.focus();
+  const ok = await confirmed;
+  $('dialog-ok').disabled = false;
+  if (!ok) return;
+  const { plan, error } = planBulkRename(entries, input.value);
+  if (error) return toast(error, true);
+  let done = 0;
+  try {
+    for (const { entry, name } of plan) {
+      await post('/api/rename', { path: entry.path, name });
+      done += 1;
+    }
+    toast(`Renamed ${done} items`);
+  } catch (error) {
+    toast(`Renamed ${done} of ${plan.length}. ${error.message}`, true);
+  } finally {
+    refresh();
   }
 }
 
@@ -2161,6 +2251,12 @@ function onContextMenu(event) {
     items.push({ label: 'Info', icon: 'info', run: () => showInfo(single) });
     items.push({ label: 'Share link', icon: 'link', disabled: state.trashMode, run: () => openShareDialog(single) });
     items.push({ label: 'Copy path', icon: 'copy', run: () => copyText(single.path, 'Path copied') });
+  }
+  if (!state.trashMode) {
+    items.push({ separator: true });
+    items.push({ label: entries.length > 1 ? `Zip ${entries.length} items` : 'Zip', icon: 'archive', run: () => zipPaths(selectedPaths()) });
+    if (entries.length > 1) items.push({ label: `Rename ${entries.length} items…`, icon: 'edit', run: () => bulkRename(entries) });
+    if (single && !single.isDirectory && /\.zip$/i.test(single.name)) items.push({ label: 'Extract here', icon: 'archive', run: () => extractEntry(single) });
   }
   const folders = entries.filter((entry) => entry.isDirectory);
   if (folders.length) {
