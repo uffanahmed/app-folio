@@ -1503,6 +1503,9 @@ async function showInfo(entry) {
   }
 }
 
+// Files that failed in the last upload, kept so "Retry failed" can send them again to the same folder.
+let failedUploads = { dir: null, items: [] };
+
 async function startUpload(items, dir) {
   if (state.trashMode) return;
   if (!items.length) return;
@@ -1513,6 +1516,7 @@ async function startUpload(items, dir) {
   const count = items.length;
   $('upload-panel').hidden = false;
   $('upload-close').hidden = true;
+  $('upload-retry').hidden = true;
   $('upload-title').textContent = `Uploading ${count} item${count === 1 ? '' : 's'}…`;
   $('upload-fill').style.width = '0%';
   $('upload-detail').textContent = '';
@@ -1525,10 +1529,12 @@ async function startUpload(items, dir) {
     showLogin('Your session ended. Sign in again.');
     return;
   }
+  failedUploads = { dir, items: failed.map((item) => item.item) };
   $('upload-title').textContent = failed.length ? `${failed.length} of ${count} failed` : 'Upload complete';
   $('upload-detail').textContent = failed.length
-    ? failed.slice(0, 3).map((item) => `${item.name}: ${item.message}`).join(' · ')
+    ? failed.slice(0, 5).map((item) => `${item.name}: ${item.message}`).join(' · ')
     : `${count} item${count === 1 ? '' : 's'} added.`;
+  $('upload-retry').hidden = !failed.length;
   $('upload-close').hidden = false;
   refresh();
   if (!failed.length) setTimeout(() => {
@@ -2388,6 +2394,10 @@ function bindEvents() {
   }
   $('upload-close').addEventListener('click', () => {
     $('upload-panel').hidden = true;
+  });
+  $('upload-retry').addEventListener('click', () => {
+    const { dir, items } = failedUploads;
+    if (dir && items.length) startUpload(items, dir);
   });
   $('dialog-ok').addEventListener('click', () => closeDialog(true));
   $('dialog-cancel').addEventListener('click', () => closeDialog(false));

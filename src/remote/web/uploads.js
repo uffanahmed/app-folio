@@ -53,7 +53,7 @@ export async function uploadFiles(dir, items, onProgress) {
           report();
         });
       } catch (error) {
-        failed.push({ name: item.relPath, message: error.message, status: error.status });
+        failed.push({ name: item.relPath, message: error.message, status: error.status, item });
         if (error.status === 401) return;
       }
       inFlight.delete(item);
