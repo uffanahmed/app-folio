@@ -1053,3 +1053,7 @@ body.select-mode .stage { padding-bottom: 84px; }
 .share-row { display: flex; align-items: center; gap: 8px; }
 .share-row-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .share-row-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+
+.shortcut-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.shortcut-table td { padding: 5px 4px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.shortcut-table td:first-child { white-space: nowrap; padding-right: 14px; font-family: ui-monospace, monospace; }

@@ -1298,6 +1298,8 @@ function onKeyDown(event) {
   else if (event.altKey && key === 'ArrowRight') goForward();
   else if (mod && key === 'ArrowUp') goUp();
   else if (mod && key === 'ArrowDown') activateFocused();
+  else if (mod && key.toLowerCase() === 'n' && event.shiftKey) createFolder();
+  else if (key === '?') showShortcuts();
   else if (mod && key.toLowerCase() === 'c' && event.shiftKey) {
     const single = selectedEntries();
     if (single.length === 1) copyText(single[0].path, 'Path copied');
@@ -1572,6 +1574,33 @@ async function duplicatePaths(paths) {
   } catch (error) {
     toast(error.message, true);
   }
+}
+
+const SHORTCUTS = [
+  ['?', 'Show this list'],
+  ['Cmd/Ctrl + F', 'Search this folder'],
+  ['Cmd/Ctrl + Shift + N', 'New folder'],
+  ['Cmd/Ctrl + C / X / V', 'Copy, cut and paste'],
+  ['Cmd/Ctrl + Shift + C', 'Copy path of the selected item'],
+  ['Cmd/Ctrl + D', 'Duplicate'],
+  ['Cmd/Ctrl + A', 'Select all'],
+  ['Cmd/Ctrl + Z', 'Undo'],
+  ['Cmd/Ctrl + Backspace or Delete', 'Move to Trash'],
+  ['F2', 'Rename'],
+  ['Enter / Space', 'Open / preview'],
+  ['Alt + Left / Right', 'Back / forward'],
+  ['Cmd/Ctrl + Up', 'Go up a folder'],
+  ['R', 'Refresh'],
+];
+
+function showShortcuts() {
+  const rows = SHORTCUTS.map(([keys, action]) => h('tr', {}, h('td', { text: keys }), h('td', { text: action })));
+  openDialog({
+    title: 'Keyboard shortcuts',
+    body: h('table', { class: 'shortcut-table' }, h('tbody', {}, ...rows)),
+    okLabel: 'Close',
+    cancel: false,
+  });
 }
 
 async function zipPaths(paths) {

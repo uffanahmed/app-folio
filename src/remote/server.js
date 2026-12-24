@@ -345,6 +345,10 @@ function createRemoteServer(deps) {
     const body = await readJson(req);
     const source = await resolveEntry(body.path);
     if (!/\.zip$/i.test(source) || !(await fsp.stat(source)).isFile()) throw new HttpError(400, 'Only .zip files can be extracted');
+    // Symlink entries can point outside the new folder, so refuse archives that contain them.
+    const listing = await execFileAsync(UNZIP_BIN, ['-Z', '-l', source], { timeout: ARCHIVE_TIMEOUT_MS }).catch(() => null);
+    if (!listing) throw new HttpError(400, 'Could not read this zip');
+    if (/^l[rwxsStT-]{9}/m.test(listing.stdout)) throw new HttpError(400, 'Zips that contain symbolic links cannot be extracted');
     const target = await uniqueSiblingPath(path.dirname(source), path.basename(source).replace(/\.zip$/i, ''), '');
     await fsp.mkdir(target);
     try {
