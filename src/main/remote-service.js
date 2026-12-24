@@ -2,7 +2,7 @@ const fsp = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
-const { createRemoteStore, normalizeBookmarks, normalizeRecent, normalizeSettings } = require('../remote/remote-store');
+const { createRemoteStore, normalizeBookmarks, normalizeRecent, normalizeSettings, normalizeTabs } = require('../remote/remote-store');
 const { createRemoteServer } = require('../remote/server');
 const { createFolioTrash } = require('../remote/folio-trash');
 const { createThumbnailService } = require('../remote/thumbnails');
@@ -67,6 +67,12 @@ function createRemoteService({ userDataDir, windows }) {
       const settings = normalizeSettings(input);
       store.update({ settings });
       return settings;
+    },
+    getTabs: () => store.get().tabs,
+    setTabs: (input) => {
+      const tabs = normalizeTabs(input);
+      store.update({ tabs });
+      return tabs;
     },
     getRecent: () => store.get().recent,
     addRecent: (item) => {

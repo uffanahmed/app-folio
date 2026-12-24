@@ -81,6 +81,17 @@ test('web settings fall back to defaults for unknown values', () => {
   });
 });
 
+test('web tabs keep absolute folders, always keep one tab, and clamp the active index', () => {
+  const { normalizeTabs } = require('../src/remote/remote-store');
+  assert.deepEqual(normalizeTabs({}), { items: [{ path: '' }], active: 0 });
+  assert.deepEqual(normalizeTabs({
+    items: [{ path: '/Users/me/Docs' }, { path: 'relative' }, { path: '' }, { path: 42 }],
+    active: 9,
+  }), { items: [{ path: '/Users/me/Docs' }, { path: '' }], active: 1 });
+  const many = Array.from({ length: 30 }, (_, i) => ({ path: `/Users/me/${i}` }));
+  assert.equal(normalizeTabs({ items: many, active: 0 }).items.length, 12);
+});
+
 test('bookmarks keep only unique absolute paths with a readable name', () => {
   const { normalizeBookmarks } = require('../src/remote/remote-store');
   assert.deepEqual(normalizeBookmarks([

@@ -462,6 +462,11 @@ function createRemoteServer(deps) {
       return sendJson(res, 200, { settings: deps.setSettings(body) });
     }
     if (url.pathname === '/api/settings') return sendJson(res, 200, { settings: deps.getSettings() });
+    if (req.method === 'POST' && url.pathname === '/api/tabs') {
+      const body = await readJson(req, MAX_ACTION_BYTES);
+      return sendJson(res, 200, { tabs: deps.setTabs(body) });
+    }
+    if (url.pathname === '/api/tabs') return sendJson(res, 200, { tabs: deps.getTabs() });
     if (req.method === 'POST' && url.pathname === '/api/recent') {
       const body = await readJson(req, MAX_ACTION_BYTES);
       const real = await authorizedPath(body.path);

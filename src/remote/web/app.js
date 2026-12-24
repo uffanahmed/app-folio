@@ -55,6 +55,7 @@ const state = {
   places: [],
   bookmarks: [],
   recent: [],
+  tabs: { items: [{ path: '' }], active: 0 },
   path: '',
   entries: [],
   history: [],
@@ -257,6 +258,7 @@ async function load(target, focusName = null) {
     renderBookmarks();
     if (target !== state.path) clearSearch();
     state.path = target;
+    syncActiveTab();
     state.entries = listBody?.entries ?? [];
     const names = visible();
     const index = focusName ? names.findIndex((entry) => entry.name === focusName) : -1;
@@ -492,10 +494,107 @@ function setView(view) {
 /* ---------- rendering ---------- */
 
 function renderAll() {
+  renderTabs();
   renderCrumbs();
   renderToolbar();
   renderView();
   renderCount();
+}
+
+/* ---------- tabs ---------- */
+
+const MAX_TABS = 12;
+
+function tabLabel(tab) {
+  if (!tab.path) return 'Start';
+  return tab.path.split('/').filter(Boolean).pop() || '/';
+}
+
+async function loadTabs() {
+  try {
+    const { tabs } = await api('/api/tabs');
+    state.tabs = tabs;
+  } catch (error) {
+    console.warn('Could not load tabs', error);
+  }
+}
+
+function saveTabs() {
+  post('/api/tabs', state.tabs).catch((error) => console.warn('Could not save tabs', error));
+}
+
+// Keeps the active tab pointing at the folder being shown.
+function syncActiveTab() {
+  const tab = state.tabs.items[state.tabs.active];
+  if (!tab || tab.path === state.path) return;
+  tab.path = state.path;
+  saveTabs();
+}
+
+function switchTab(index) {
+  if (index === state.tabs.active || !state.tabs.items[index]) return;
+  state.tabs.active = index;
+  saveTabs();
+  load(state.tabs.items[index].path);
+}
+
+function addTab() {
+  if (state.tabs.items.length >= MAX_TABS) return toast(`You can open up to ${MAX_TABS} tabs`, true);
+  state.tabs.items.push({ path: state.path });
+  state.tabs.active = state.tabs.items.length - 1;
+  saveTabs();
+  renderTabs();
+}
+
+function closeTab(index) {
+  if (state.tabs.items.length <= 1) return;
+  state.tabs.items.splice(index, 1);
+  if (state.tabs.active >= index && state.tabs.active > 0) state.tabs.active -= 1;
+  const target = state.tabs.items[state.tabs.active];
+  saveTabs();
+  if (target.path !== state.path) load(target.path);
+  else renderTabs();
+}
+
+function renderTabs() {
+  const bar = $('tab-bar');
+  const { items, active } = state.tabs;
+  bar.replaceChildren(
+    ...items.map((tab, index) => {
+      const label = tabLabel(tab);
+      return h('div', {
+        class: `tab${index === active ? ' is-active' : ''}`,
+        role: 'tab',
+        tabindex: 0,
+        'aria-selected': index === active ? 'true' : 'false',
+        title: tab.path || 'Start',
+        onclick: () => switchTab(index),
+        onkeydown: (event) => {
+          if (event.key === 'Enter') switchTab(index);
+        },
+      },
+      h('span', { class: 'tab-name', text: label }),
+      items.length > 1
+        ? h('button', {
+          type: 'button',
+          class: 'tab-close icon-btn',
+          title: `Close ${label}`,
+          'aria-label': `Close ${label}`,
+          onclick: (event) => {
+            event.stopPropagation();
+            closeTab(index);
+          },
+        }, '×')
+        : null);
+    }),
+    h('button', {
+      type: 'button',
+      class: 'tab-add icon-btn',
+      title: 'New tab',
+      'aria-label': 'New tab',
+      disabled: items.length >= MAX_TABS,
+      onclick: addTab,
+    }, '+'));
 }
 
 function renderCrumbs() {
@@ -905,7 +1004,8 @@ async function enter() {
   await loadBookmarks();
   await loadRecent();
   await loadSettings();
-  await load('');
+  await loadTabs();
+  await load(state.tabs.items[state.tabs.active].path);
 }
 
 // Saved settings win over the browser-local preferences from the header buttons.
@@ -1073,12 +1173,18 @@ function closeMenu() {
   menuNode = null;
 }
 
-// items: { label, icon?, run, disabled?, danger? } or { separator: true }
+// items: { label, icon?, run, disabled?, danger? }, { label, icon?, children: [items] } or { separator: true }
 function showMenu(x, y, items) {
   closeMenu();
-  const menu = h('div', { class: 'ctx-menu', role: 'menu' }, ...items.map((item) => (item.separator
-    ? h('div', { class: 'ctx-sep', role: 'separator' })
-    : h('button', {
+  const menuItem = (item) => {
+    if (item.children) {
+      return h('div', { class: 'ctx-item ctx-parent', role: 'menuitem', tabindex: 0, 'aria-haspopup': 'menu', 'aria-disabled': item.disabled ? 'true' : null },
+        item.icon ? iconNode(item.icon) : null,
+        h('span', { text: item.label }),
+        h('span', { class: 'ctx-caret', 'aria-hidden': 'true', text: '▸' }),
+        h('div', { class: 'ctx-sub', role: 'menu' }, ...item.children.map(menuItem)));
+    }
+    return h('button', {
       type: 'button',
       role: 'menuitem',
       class: `ctx-item${item.danger ? ' danger' : ''}`,
@@ -1087,11 +1193,17 @@ function showMenu(x, y, items) {
         closeMenu();
         item.run();
       },
-    }, item.icon ? iconNode(item.icon) : null, h('span', { text: item.label })))));
+    }, item.icon ? iconNode(item.icon) : null, h('span', { text: item.label }));
+  };
+  const menu = h('div', { class: 'ctx-menu', role: 'menu' }, ...items.map((item) => (item.separator
+    ? h('div', { class: 'ctx-sep', role: 'separator' })
+    : menuItem(item))));
   document.body.append(menu);
   const rect = menu.getBoundingClientRect();
   menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - rect.width - 8))}px`;
   menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - rect.height - 8))}px`;
+  // Open submenus to the left when there is no room on the right.
+  if (rect.left + rect.width * 2 > window.innerWidth) menu.classList.add('flip-sub');
   menuNode = menu;
 }
 
@@ -1417,7 +1529,10 @@ async function pickFolder(title, okLabel) {
 async function transferTo(op, paths) {
   if (!paths.length) return;
   const dest = await pickFolder(op === 'cut' ? 'Move to…' : 'Copy to…', op === 'cut' ? 'Move here' : 'Copy here');
-  if (!dest) return;
+  if (dest) await transferToPath(op, paths, dest);
+}
+
+async function transferToPath(op, paths, dest) {
   try {
     const body = await post('/api/transfer', { op, sources: paths, dest });
     if (op === 'cut' && state.clipboard?.paths.some((path) => paths.includes(path))) state.clipboard = null;
@@ -1839,6 +1954,22 @@ function onContextMenu(event) {
   items.push({ label: entries.length > 1 ? `Duplicate ${entries.length} items` : 'Duplicate', icon: 'duplicate', run: () => duplicatePaths(selectedPaths()) });
   items.push({ label: 'Move to…', icon: 'cut', disabled: state.trashMode, run: () => transferTo('cut', selectedPaths()) });
   items.push({ label: 'Copy to…', icon: 'copy', disabled: state.trashMode, run: () => transferTo('copy', selectedPaths()) });
+  const otherTabs = state.tabs.items
+    .map((tab, index) => ({ tab, index }))
+    .filter(({ tab, index }) => index !== state.tabs.active && tab.path);
+  if (otherTabs.length) {
+    const tabMenu = (op, label, icon) => ({
+      label,
+      icon,
+      disabled: state.trashMode || !selectedPaths().length,
+      children: otherTabs.map(({ tab }) => ({
+        label: tabLabel(tab),
+        run: () => transferToPath(op, selectedPaths(), tab.path),
+      })),
+    });
+    items.push(tabMenu('cut', 'Move to tab', 'cut'));
+    items.push(tabMenu('copy', 'Copy to tab', 'copy'));
+  }
   if (single) {
     items.push({ separator: true });
     items.push({ label: 'Rename', icon: 'edit', run: () => renameEntry(single) });

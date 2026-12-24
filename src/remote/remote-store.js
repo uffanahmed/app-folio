@@ -22,7 +22,25 @@ const defaults = () => ({
   bookmarks: [],
   recent: [],
   settings: normalizeSettings({}),
+  tabs: normalizeTabs({}),
 });
+
+const MAX_TABS = 12;
+
+// Tabs are folder paths ('' is the roots view). Keeps at least one tab and at most MAX_TABS.
+function normalizeTabs(input) {
+  const items = [];
+  for (const item of Array.isArray(input?.items) ? input.items : []) {
+    const folder = typeof item?.path === 'string' ? item.path : null;
+    if (folder === null || folder.length > 4096) continue;
+    if (folder && !folder.startsWith('/')) continue;
+    items.push({ path: folder });
+    if (items.length === MAX_TABS) break;
+  }
+  if (!items.length) items.push({ path: '' });
+  const active = Number.isInteger(input?.active) ? Math.min(Math.max(input.active, 0), items.length - 1) : 0;
+  return { items, active };
+}
 
 const SETTING_VIEWS = ['list', 'icons', 'thumbnails', 'columns', 'gallery'];
 const SETTING_SORTS = ['name', 'modified', 'size', 'kind'];
@@ -111,4 +129,4 @@ function createRemoteStore(file) {
   };
 }
 
-module.exports = { createRemoteStore, normalizeBookmarks, normalizeRecent, normalizeSettings, PRESET_FOLDERS };
+module.exports = { createRemoteStore, normalizeBookmarks, normalizeRecent, normalizeSettings, normalizeTabs, PRESET_FOLDERS };
