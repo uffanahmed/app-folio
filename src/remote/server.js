@@ -9,8 +9,10 @@ const { pipeline } = require('node:stream/promises');
 const { isPathAllowed, enabledRoots, isShareRoot } = require('./access-rules');
 const { listDirectory, searchDirectory, parseRange, mimeOf, kindOf } = require('./browse');
 const { splitRelativeName, openAvailableFile, transferEntry, moveEntry, describeEntry, isSameOrInside } = require('./files');
+const { MAX_SHARES, MAX_SHARE_DAYS } = require('./remote-store');
 
 const UNDO_LIMIT = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const SESSION_COOKIE = 'folio_session';
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
@@ -44,6 +46,8 @@ class HttpError extends Error {
 //   getTls          async () => { cert, key }
 //   getAddresses    () => string[] of LAN IPv4 addresses
 //   trash           { list, find, add, restore, purge } from folio-trash.js
+//   getShares       () => share link records (see normalizeShares)
+//   setShares       (list) => normalized list
 function createRemoteServer(deps) {
   const sessions = new Map(); // token -> expiresAt
   const failures = new Map(); // ip -> { count, lockedUntil }
@@ -165,26 +169,25 @@ function createRemoteServer(deps) {
   }
 
   // Creates missing folders one segment at a time, re-checking scope after each so a symlink can't lead outside.
-  async function ensureFolders(dir, segments) {
+  async function ensureFolders(dir, segments, verify = authorizedPath) {
     let current = dir;
     for (const segment of segments) {
       const next = path.join(current, segment);
       await fsp.mkdir(next).catch((error) => {
         if (error.code !== 'EEXIST') throw new HttpError(400, 'Could not create folder');
       });
-      current = await authorizedPath(next);
+      current = await verify(next);
       if (!(await fsp.stat(current)).isDirectory()) throw new HttpError(400, 'A file already has this name');
     }
     return current;
   }
 
-  async function handleUpload(req, res, url) {
-    const dir = await authorizedPath(url.searchParams.get('dir'));
-    if (!(await fsp.stat(dir)).isDirectory()) throw new HttpError(400, 'Not a folder');
-    const segments = splitRelativeName(url.searchParams.get('name'));
+  // Streams a request body into a new file under dir. rawName may contain sub-folders, which are created as needed.
+  async function storeUpload(req, dir, rawName, verify) {
+    const segments = splitRelativeName(rawName);
     if (!segments) throw new HttpError(400, 'Invalid file name');
     const fileName = segments.pop();
-    const parent = await ensureFolders(dir, segments);
+    const parent = await ensureFolders(dir, segments, verify);
     const { name, handle } = await openAvailableFile(parent, fileName);
     try {
       await pipeline(req, handle.createWriteStream());
@@ -192,6 +195,13 @@ function createRemoteServer(deps) {
       await fsp.rm(path.join(parent, name), { force: true });
       throw error;
     }
+    return name;
+  }
+
+  async function handleUpload(req, res, url) {
+    const dir = await authorizedPath(url.searchParams.get('dir'));
+    if (!(await fsp.stat(dir)).isDirectory()) throw new HttpError(400, 'Not a folder');
+    const name = await storeUpload(req, dir, url.searchParams.get('name'), authorizedPath);
     sendJson(res, 200, { ok: true, name });
   }
 
@@ -461,6 +471,15 @@ function createRemoteServer(deps) {
       const body = await readJson(req, MAX_ACTION_BYTES);
       return sendJson(res, 200, { settings: deps.setSettings(body) });
     }
+    if (req.method === 'POST' && url.pathname === '/api/shares') return handleShareCreate(req, res);
+    if (req.method === 'POST' && url.pathname === '/api/shares/revoke') {
+      const body = await readJson(req);
+      deps.setShares(deps.getShares().filter((share) => share.token !== body.token));
+      return sendJson(res, 200, { ok: true });
+    }
+    if (url.pathname === '/api/shares') {
+      return sendJson(res, 200, { shares: activeShares(), urls: info?.urls ?? [] });
+    }
     if (url.pathname === '/api/settings') return sendJson(res, 200, { settings: deps.getSettings() });
     if (req.method === 'POST' && url.pathname === '/api/tabs') {
       const body = await readJson(req, MAX_ACTION_BYTES);
@@ -528,10 +547,103 @@ function createRemoteServer(deps) {
     throw new HttpError(404, 'Not found');
   }
 
+  const activeShares = () => deps.getShares().filter((share) => !share.expiresAt || share.expiresAt > Date.now());
+
+  async function handleShareCreate(req, res) {
+    const body = await readJson(req);
+    const target = await authorizedPath(body.path);
+    const stats = await fsp.stat(target);
+    const access = body.access === 'read_upload' ? 'read_upload' : 'read';
+    const now = Date.now();
+    const expiresAt = body.expiresAt == null ? null : Number(body.expiresAt);
+    if (expiresAt !== null && (!Number.isFinite(expiresAt) || expiresAt <= now || expiresAt > now + MAX_SHARE_DAYS * DAY_MS)) {
+      throw new HttpError(400, 'Choose an expiry in the future, up to 5 years');
+    }
+    const shares = deps.getShares();
+    if (shares.length >= MAX_SHARES) throw new HttpError(400, 'Too many share links. Revoke some first.');
+    const share = {
+      id: crypto.randomBytes(6).toString('hex'),
+      token: crypto.randomBytes(24).toString('base64url'),
+      path: target,
+      name: path.basename(target) || target,
+      isDirectory: stats.isDirectory(),
+      access,
+      expiresAt,
+      createdAt: now,
+    };
+    deps.setShares([...shares, share]);
+    sendJson(res, 200, { share, urls: info?.urls ?? [] });
+  }
+
+  // Share links are bearer tokens. Each request re-checks expiry and revocation, then keeps paths inside the shared item.
+  function findShare(token) {
+    const share = deps.getShares().find((item) => item.token === token);
+    if (!share) throw new HttpError(404, 'This link is no longer available');
+    if (share.expiresAt && share.expiresAt <= Date.now()) throw new HttpError(410, 'This link has expired');
+    return share;
+  }
+
+  async function shareConfine(share, target) {
+    const root = await fsp.realpath(share.path).catch(() => {
+      throw new HttpError(404, 'Not found');
+    });
+    const real = await fsp.realpath(target).catch(() => {
+      throw new HttpError(404, 'Not found');
+    });
+    const inside = share.isDirectory ? isSameOrInside(real, root) : real === root;
+    if (!inside || !isPathAllowed(real, deps.getScope())) throw new HttpError(403, 'Outside the shared item');
+    return real;
+  }
+
+  async function shareTarget(share, rel) {
+    if (typeof rel !== 'string' || rel.includes('\0') || path.isAbsolute(rel)) throw new HttpError(400, 'Invalid path');
+    if (!share.isDirectory) {
+      if (rel) throw new HttpError(400, 'Invalid path');
+      return shareConfine(share, share.path);
+    }
+    const root = await shareConfine(share, share.path);
+    return shareConfine(share, path.join(root, rel));
+  }
+
+  async function handleShareRequest(req, res, url) {
+    const match = /^\/s\/([A-Za-z0-9_-]{32,64})(\/.*)?$/.exec(url.pathname);
+    if (!match) throw new HttpError(404, 'Not found');
+    const [, token, rest = ''] = match;
+    if (rest === '' || rest === '/') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Method not allowed');
+      return serveAsset(res, 'share.html');
+    }
+    const share = findShare(token);
+    const rel = url.searchParams.get('p') ?? '';
+    if (req.method === 'GET' && rest === '/api/info') {
+      return sendJson(res, 200, { name: share.name, isDirectory: share.isDirectory, access: share.access, expiresAt: share.expiresAt });
+    }
+    if (req.method === 'GET' && rest === '/api/list') {
+      const dir = await shareTarget(share, rel);
+      if (!share.isDirectory || !(await fsp.stat(dir)).isDirectory()) throw new HttpError(400, 'Not a folder');
+      const entries = (await listDirectory(dir)).map(({ name, isDirectory, kind, size, modifiedMs }) => ({ name, isDirectory, kind, size, modifiedMs }));
+      return sendJson(res, 200, { entries });
+    }
+    if ((req.method === 'GET' || req.method === 'HEAD') && rest === '/api/file') {
+      const file = await shareTarget(share, rel);
+      return serveFile(req, res, file, { download: url.searchParams.get('download') === '1' });
+    }
+    if (req.method === 'POST' && rest === '/api/upload') {
+      if (share.access !== 'read_upload') throw new HttpError(403, 'Uploads are not allowed on this link');
+      if (req.headers['x-folio-request'] !== '1') throw new HttpError(403, 'Missing request header');
+      const dir = await shareTarget(share, rel);
+      if (!share.isDirectory || !(await fsp.stat(dir)).isDirectory()) throw new HttpError(400, 'Not a folder');
+      const name = await storeUpload(req, dir, url.searchParams.get('name'), (next) => shareConfine(share, next));
+      return sendJson(res, 200, { ok: true, name });
+    }
+    throw new HttpError(404, 'Not found');
+  }
+
   async function handleRequest(req, res) {
     const url = new URL(req.url, 'https://folio.local');
     try {
       if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
+      if (url.pathname.startsWith('/s/')) return await handleShareRequest(req, res, url);
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Method not allowed');
       return await serveAsset(res, url.pathname.replace(/^\/+/, ''));
     } catch (error) {

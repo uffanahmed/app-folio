@@ -23,7 +23,38 @@ const defaults = () => ({
   recent: [],
   settings: normalizeSettings({}),
   tabs: normalizeTabs({}),
+  shares: [],
 });
+
+const MAX_SHARES = 100;
+const MAX_SHARE_DAYS = 365 * 5;
+const SHARE_ACCESS = ['read', 'read_upload'];
+
+// Share links are bearer tokens kept on the Mac. Expired links are dropped on normalize.
+function normalizeShares(list, now = Date.now()) {
+  const result = [];
+  const seen = new Set();
+  for (const item of Array.isArray(list) ? list : []) {
+    if (result.length >= MAX_SHARES) break;
+    if (typeof item?.token !== 'string' || !/^[A-Za-z0-9_-]{32,64}$/.test(item.token) || seen.has(item.token)) continue;
+    if (typeof item.path !== 'string' || !path.isAbsolute(item.path) || item.path.length > MAX_PATH_LENGTH) continue;
+    const expiresAt = item.expiresAt == null ? null : Number(item.expiresAt);
+    if (expiresAt !== null && (!Number.isFinite(expiresAt) || expiresAt <= now)) continue;
+    seen.add(item.token);
+    const name = typeof item.name === 'string' ? item.name.trim().slice(0, 255) : '';
+    result.push({
+      id: typeof item.id === 'string' && item.id ? item.id.slice(0, 64) : item.token.slice(0, 12),
+      token: item.token,
+      path: item.path,
+      name: name || path.basename(item.path) || item.path,
+      isDirectory: item.isDirectory === true,
+      access: SHARE_ACCESS.includes(item.access) ? item.access : 'read',
+      expiresAt,
+      createdAt: Number.isFinite(Number(item.createdAt)) ? Number(item.createdAt) : now,
+    });
+  }
+  return result;
+}
 
 const MAX_TABS = 12;
 
@@ -129,4 +160,4 @@ function createRemoteStore(file) {
   };
 }
 
-module.exports = { createRemoteStore, normalizeBookmarks, normalizeRecent, normalizeSettings, normalizeTabs, PRESET_FOLDERS };
+module.exports = { createRemoteStore, MAX_SHARE_DAYS, MAX_SHARES, normalizeBookmarks, normalizeRecent, normalizeSettings, normalizeShares, normalizeTabs, PRESET_FOLDERS };

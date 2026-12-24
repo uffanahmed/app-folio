@@ -201,3 +201,22 @@ test('transfers never overwrite existing names and move removes the source', asy
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('share links keep only valid, unexpired tokens and default access to read-only', () => {
+  const { normalizeShares } = require('../src/remote/remote-store');
+  const now = 1_000_000;
+  const token = 'a'.repeat(32);
+  const shares = normalizeShares([
+    { token, path: path.resolve('/tmp/docs'), expiresAt: now + 60_000, access: 'write' },
+    { token: 'a'.repeat(32), path: path.resolve('/tmp/dupe') },
+    { token: 'short', path: path.resolve('/tmp/short') },
+    { token: 'b'.repeat(32), path: 'relative/path' },
+    { token: 'c'.repeat(32), path: path.resolve('/tmp/old'), expiresAt: now },
+    { token: 'd'.repeat(32), path: path.resolve('/tmp/forever'), expiresAt: null, access: 'read_upload' },
+  ], now);
+  assert.deepEqual(shares.map((share) => share.token), [token, 'd'.repeat(32)]);
+  assert.equal(shares[0].access, 'read');
+  assert.equal(shares[0].name, 'docs');
+  assert.equal(shares[1].access, 'read_upload');
+  assert.equal(shares[1].expiresAt, null);
+});

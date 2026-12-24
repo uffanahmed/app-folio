@@ -48,6 +48,7 @@ const ICON_PATHS = {
   search: ['M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z', 'M16 16l5 5'],
   select: ['M4 4h16v16H4z', 'M8 12.5l3 3 5-6'],
   undo: ['M9 14L4 9l5-5', 'M4 9h10.5a5.5 5.5 0 0 1 0 11H11'],
+  link: ['M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1', 'M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1'],
 };
 
 const state = {
@@ -1033,13 +1034,17 @@ function openSettings() {
     h('option', { value: '1', text: 'Ascending', selected: state.sort.dir > 0 }),
     h('option', { value: '-1', text: 'Descending', selected: state.sort.dir < 0 }));
   const hidden = h('input', { type: 'checkbox', id: 'set-hidden', checked: state.showHidden });
+  const shareBox = h('div', { class: 'share-admin' });
   const body = h('div', { class: 'settings-form' },
     h('label', {}, h('span', { text: 'Default view' }), view),
     h('label', {}, h('span', { text: 'Sort by' }), sortKey),
     h('label', {}, h('span', { text: 'Sort order' }), sortDir),
     h('label', { class: 'settings-check' }, hidden, h('span', { text: 'Show hidden files' })),
-    h('p', { class: 'settings-note', text: 'Settings are saved on your Mac and apply on every device.' }));
-  openDialog({ title: 'Settings', body, okLabel: 'Save' }).then(async (ok) => {
+    h('p', { class: 'settings-note', text: 'Settings are saved on your Mac and apply on every device.' }),
+    shareBox);
+  const dialog = openDialog({ title: 'Settings', body, okLabel: 'Save' });
+  renderShareAdmin(shareBox);
+  dialog.then(async (ok) => {
     if (!ok) return;
     try {
       const { settings } = await post('/api/settings', {
@@ -1062,6 +1067,102 @@ function openSettings() {
   });
 }
 
+
+/* ---------- share links ---------- */
+
+const EXPIRY_OPTIONS = [
+  ['1h', '1 hour', 60 * 60 * 1000],
+  ['24h', '1 day', 24 * 60 * 60 * 1000],
+  ['7d', '7 days', 7 * 24 * 60 * 60 * 1000],
+  ['30d', '30 days', 30 * 24 * 60 * 60 * 1000],
+  ['never', 'Never', null],
+  ['custom', 'Pick a date…', null],
+];
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Link copied');
+  } catch {
+    toast('Could not copy. Select the link and copy it manually.', true);
+  }
+}
+
+function openShareDialog(entry) {
+  const access = h('select', { id: 'share-access' },
+    h('option', { value: 'read', text: 'View only', selected: true }),
+    entry.isDirectory ? h('option', { value: 'read_upload', text: 'View and upload' }) : null);
+  const expiry = h('select', { id: 'share-expiry' },
+    ...EXPIRY_OPTIONS.map(([value, label], index) => h('option', { value, text: label, selected: index === 1 })));
+  const today = new Date().toISOString().slice(0, 10);
+  const date = h('input', { type: 'date', id: 'share-date', min: today, hidden: true });
+  expiry.addEventListener('change', () => {
+    date.hidden = expiry.value !== 'custom';
+  });
+  const body = h('div', { class: 'settings-form' },
+    h('label', {}, h('span', { text: 'Access' }), access),
+    h('label', {}, h('span', { text: 'Link expires' }), expiry),
+    date,
+    h('p', { class: 'settings-note', text: 'Anyone with the link can open it, even without signing in to Folio. Revoke it in Settings at any time.' }));
+  openDialog({ title: `Share “${entry.name}”`, body, okLabel: 'Create link' }).then(async (ok) => {
+    if (!ok) return;
+    const option = EXPIRY_OPTIONS.find(([value]) => value === expiry.value);
+    let expiresAt = null;
+    if (expiry.value === 'custom') expiresAt = date.value ? new Date(`${date.value}T23:59:59`).getTime() : NaN;
+    else if (option[2]) expiresAt = Date.now() + option[2];
+    if (expiresAt !== null && !(expiresAt > Date.now())) {
+      toast('Pick a date in the future', true);
+      return;
+    }
+    try {
+      const { share } = await post('/api/shares', { path: entry.path, access: access.value, expiresAt });
+      showShareLink(share.token);
+    } catch (error) {
+      toast(error.message, true);
+    }
+  });
+}
+
+function showShareLink(token) {
+  const url = `${location.origin}/s/${token}`;
+  const field = h('input', { type: 'text', readonly: true, value: url, id: 'share-url' });
+  const copy = h('button', { type: 'button', class: 'btn', text: 'Copy link', onclick: () => copyText(url) });
+  const body = h('div', { class: 'settings-form' }, field, copy,
+    h('p', { class: 'settings-note', text: 'Anyone with this link can open it until it expires or you revoke it.' }));
+  openDialog({ title: 'Share link ready', body, okLabel: 'Done', cancel: false });
+}
+
+// Lists the active share links inside Settings, with copy and revoke actions.
+async function renderShareAdmin(box) {
+  let data;
+  try {
+    data = await api('/api/shares');
+  } catch (error) {
+    box.replaceChildren(h('p', { class: 'settings-note', text: error.message }));
+    return;
+  }
+  const rows = data.shares.map((share) => h('li', { class: 'share-row' },
+    h('div', { class: 'share-row-text' },
+      h('strong', { text: share.name }),
+      h('span', { class: 'muted', text: `${share.access === 'read_upload' ? 'View and upload' : 'View only'} · ${share.expiresAt ? `Expires ${new Date(share.expiresAt).toLocaleString()}` : 'Never expires'}` })),
+    h('button', { type: 'button', class: 'btn', text: 'Copy', onclick: () => copyText(`${location.origin}/s/${share.token}`) }),
+    h('button', {
+      type: 'button',
+      class: 'btn danger',
+      text: 'Revoke',
+      onclick: async () => {
+        try {
+          await post('/api/shares/revoke', { token: share.token });
+          renderShareAdmin(box);
+        } catch (error) {
+          toast(error.message, true);
+        }
+      },
+    })));
+  box.replaceChildren(
+    h('span', { class: 'muted', text: 'Share links' }),
+    rows.length ? h('ul', { class: 'share-list' }, ...rows) : h('p', { class: 'settings-note', text: 'No active share links.' }));
+}
 
 /* ---------- keyboard ---------- */
 
@@ -1974,6 +2075,7 @@ function onContextMenu(event) {
     items.push({ separator: true });
     items.push({ label: 'Rename', icon: 'edit', run: () => renameEntry(single) });
     items.push({ label: 'Info', icon: 'info', run: () => showInfo(single) });
+    items.push({ label: 'Share link', icon: 'link', disabled: state.trashMode, run: () => openShareDialog(single) });
   }
   const folders = entries.filter((entry) => entry.isDirectory);
   if (folders.length) {

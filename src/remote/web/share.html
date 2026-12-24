@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Shared with you · Folio</title>
+    <meta name="theme-color" content="#7c8cff" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body class="share-page">
+    <main class="share-card">
+      <header class="share-head">
+        <div class="share-title">
+          <h1 id="share-name">Shared item</h1>
+          <p class="muted small" id="share-meta"></p>
+        </div>
+        <label class="btn share-upload" id="share-upload-label" hidden>
+          Upload
+          <input id="share-upload" type="file" multiple hidden />
+        </label>
+      </header>
+      <p class="share-crumb" id="share-crumb" hidden></p>
+      <p class="share-status muted" id="share-status" role="status"></p>
+      <ul class="share-list" id="share-list" hidden></ul>
+    </main>
+    <script src="/share.js"></script>
+  </body>
+</html>
