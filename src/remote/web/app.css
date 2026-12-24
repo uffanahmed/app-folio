@@ -848,3 +848,62 @@ button, input { font: inherit; color: inherit; }
     animation: none !important;
   }
 }
+
+/* Search bar above the file view. */
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--glass);
+}
+.search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+.search-deep {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* Touch selection: the Select button only appears on touch screens, and the bottom bar lists the actions. */
+.touch-only { display: none; }
+@media (pointer: coarse) {
+  .touch-only { display: inline-flex; }
+}
+body.select-mode .stage { padding-bottom: 84px; }
+.select-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--glass-strong);
+  backdrop-filter: blur(16px);
+}
+.select-bar[hidden] { display: none; }
+.select-count { font-size: 14px; font-weight: 600; }
+.select-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.select-actions .btn { min-height: 38px; padding: 0 12px; }
+.select-actions .btn.danger { color: var(--danger); }
+.select-actions .btn:disabled { opacity: 0.45; }

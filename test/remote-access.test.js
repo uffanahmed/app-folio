@@ -84,6 +84,24 @@ test('directory listing hides dotfiles unless hidden files are requested', async
   }
 });
 
+test('recursive search finds nested names, skips hidden entries unless asked, and stops at the limit', async () => {
+  const { searchDirectory } = require('../src/remote/browse');
+  const root = fs.mkdtempSync(path.join(process.env.TMPDIR ?? os.tmpdir(), 'folio-search-'));
+  try {
+    fs.mkdirSync(path.join(root, 'a', 'b'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'a', 'b', 'Report.pdf'), 'x');
+    fs.writeFileSync(path.join(root, 'a', '.report-hidden'), 'x');
+    fs.writeFileSync(path.join(root, 'report-1.txt'), 'x');
+    fs.writeFileSync(path.join(root, 'report-2.txt'), 'x');
+    const names = (entries) => entries.map((entry) => entry.name).sort();
+    assert.deepEqual(names(await searchDirectory(root, 'report')), ['Report.pdf', 'report-1.txt', 'report-2.txt']);
+    assert.deepEqual(names(await searchDirectory(root, 'report', { showHidden: true })), ['.report-hidden', 'Report.pdf', 'report-1.txt', 'report-2.txt']);
+    assert.equal((await searchDirectory(root, 'report', { limit: 2 })).length, 2);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('relative upload names reject traversal, absolute and empty segments', () => {
   const { splitRelativeName } = require('../src/remote/files');
   assert.deepEqual(splitRelativeName('photos/2024/a.jpg'), ['photos', '2024', 'a.jpg']);

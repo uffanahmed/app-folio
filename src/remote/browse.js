@@ -23,28 +23,50 @@ const extensionOf = (name) => path.extname(name).slice(1).toLowerCase();
 const kindOf = (name, isDirectory) => (isDirectory ? 'folder' : KIND_BY_EXTENSION[extensionOf(name)] ?? 'file');
 const mimeOf = (name) => MIME_BY_EXTENSION[extensionOf(name)] ?? 'application/octet-stream';
 
+async function describeDirent(dirPath, dirent) {
+  const full = path.join(dirPath, dirent.name);
+  const stats = await fs.stat(full).catch(() => null);
+  const isDirectory = stats ? stats.isDirectory() : dirent.isDirectory();
+  return {
+    name: dirent.name,
+    path: full,
+    isDirectory,
+    kind: kindOf(dirent.name, isDirectory),
+    size: stats?.size ?? 0,
+    modifiedMs: stats?.mtimeMs ?? 0,
+    createdMs: stats?.birthtimeMs ?? 0,
+  };
+}
+
 // Lists entries of a directory the caller has already authorized. Hidden dotfiles stay out unless the caller opts in.
 async function listDirectory(dirPath, { showHidden = false } = {}) {
   const dirents = await fs.readdir(dirPath, { withFileTypes: true });
   const entries = await Promise.all(
-    dirents
-      .filter((dirent) => showHidden || !dirent.name.startsWith('.'))
-      .map(async (dirent) => {
-        const full = path.join(dirPath, dirent.name);
-        const stats = await fs.stat(full).catch(() => null);
-        const isDirectory = stats ? stats.isDirectory() : dirent.isDirectory();
-        return {
-          name: dirent.name,
-          path: full,
-          isDirectory,
-          kind: kindOf(dirent.name, isDirectory),
-          size: stats?.size ?? 0,
-          modifiedMs: stats?.mtimeMs ?? 0,
-          createdMs: stats?.birthtimeMs ?? 0,
-        };
-      }),
+    dirents.filter((dirent) => showHidden || !dirent.name.startsWith('.')).map((dirent) => describeDirent(dirPath, dirent)),
   );
   return entries.sort((a, b) => (a.isDirectory === b.isDirectory ? a.name.localeCompare(b.name) : a.isDirectory ? -1 : 1));
+}
+
+// Breadth-first name search below a folder the caller has authorized. Symlinked folders are not followed, and fixed limits
+// keep a very large tree from stalling the server.
+async function searchDirectory(rootDir, query, { showHidden = false, limit = 300, maxVisits = 2000 } = {}) {
+  const needle = query.toLowerCase();
+  const matches = [];
+  const queue = [rootDir];
+  let visits = 0;
+  while (queue.length && matches.length < limit && visits < maxVisits) {
+    const dir = queue.shift();
+    visits += 1;
+    const dirents = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
+    for (const dirent of dirents) {
+      if (!showHidden && dirent.name.startsWith('.')) continue;
+      if (dirent.name.toLowerCase().includes(needle) && matches.length < limit) {
+        matches.push(await describeDirent(dir, dirent));
+      }
+      if (dirent.isDirectory()) queue.push(path.join(dir, dirent.name));
+    }
+  }
+  return matches.sort((a, b) => (a.isDirectory === b.isDirectory ? a.name.localeCompare(b.name) : a.isDirectory ? -1 : 1));
 }
 
 // Parses "bytes=start-end" (single range only). Returns null when the header is absent or malformed.
@@ -65,4 +87,4 @@ function parseRange(header, size) {
   return { start, end };
 }
 
-module.exports = { listDirectory, parseRange, mimeOf, kindOf, extensionOf };
+module.exports = { listDirectory, searchDirectory, parseRange, mimeOf, kindOf, extensionOf };

@@ -50,6 +50,8 @@
             <button id="btn-bookmarks" class="icon-btn bm-toggle" title="Bookmarks" aria-label="Bookmarks" aria-haspopup="true" aria-expanded="false" aria-controls="bm-panel"></button>
           </div>
           <button id="btn-newfolder" class="icon-btn" title="New folder" aria-label="New folder"></button>
+          <button id="btn-search" class="icon-btn" title="Search this folder (⌘F)" aria-label="Search this folder" aria-pressed="false"></button>
+          <button id="btn-select" class="icon-btn touch-only" title="Select items" aria-label="Select items" aria-pressed="false"></button>
           <button id="btn-hidden" class="icon-btn" title="Show hidden files" aria-label="Show hidden files" aria-pressed="false"></button>
           <button id="btn-upload" class="icon-btn" title="Upload files or folders" aria-label="Upload files or folders" aria-haspopup="menu"></button>
         </div>
@@ -74,6 +76,11 @@
         <div id="sidebar-resizer" class="sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="Resize bookmarks panel" title="Drag to resize"></div>
 
         <main class="stage">
+          <div id="search-bar" class="search-bar" role="search" hidden>
+            <input id="search-input" class="search-input" type="search" placeholder="Search this folder" aria-label="Search this folder" autocomplete="off" spellcheck="false" />
+            <label class="search-deep"><input id="search-deep" type="checkbox" /> <span>Include subfolders</span></label>
+            <button id="search-close" class="icon-btn" title="Close search (Esc)" aria-label="Close search"></button>
+          </div>
           <p id="status" class="status" role="status" hidden></p>
           <div id="view" class="view" aria-label="Files"></div>
         </main>
@@ -83,6 +90,19 @@
         <span id="count"></span>
         <span class="keys">↑ ↓ ← → move · Enter open · ⌫ up · Space preview · ⌘C ⌘X ⌘V copy/cut/paste · ⌘⌫ trash</span>
       </footer>
+
+      <div id="select-bar" class="select-bar" role="toolbar" aria-label="Selection actions" hidden>
+        <span id="select-count" class="select-count"></span>
+        <div class="select-actions">
+          <button id="select-all" class="btn" type="button">All</button>
+          <button id="select-copy" class="btn" type="button">Copy</button>
+          <button id="select-cut" class="btn" type="button">Cut</button>
+          <button id="select-paste" class="btn" type="button" hidden>Paste</button>
+          <button id="select-download" class="btn" type="button">Download</button>
+          <button id="select-delete" class="btn danger" type="button">Delete</button>
+          <button id="select-done" class="btn primary" type="button">Done</button>
+        </div>
+      </div>
     </div>
 
     <div id="preview" class="preview" hidden>

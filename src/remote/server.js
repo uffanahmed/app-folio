@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { pipeline } = require('node:stream/promises');
 const { isPathAllowed, enabledRoots, isShareRoot } = require('./access-rules');
-const { listDirectory, parseRange, mimeOf } = require('./browse');
+const { listDirectory, searchDirectory, parseRange, mimeOf } = require('./browse');
 const { splitRelativeName, openAvailableFile, transferEntry, describeEntry, isSameOrInside } = require('./files');
 
 const SESSION_COOKIE = 'folio_session';
@@ -349,6 +349,15 @@ function createRemoteServer(deps) {
       if (!stats.isDirectory()) throw new HttpError(400, 'Not a folder');
       const showHidden = url.searchParams.get('hidden') === '1';
       return sendJson(res, 200, { path: dir, entries: await listDirectory(dir, { showHidden }) });
+    }
+    if (url.pathname === '/api/search') {
+      const dir = await authorizedPath(url.searchParams.get('path'));
+      const stats = await fsp.stat(dir);
+      if (!stats.isDirectory()) throw new HttpError(400, 'Not a folder');
+      const query = (url.searchParams.get('q') ?? '').trim();
+      if (!query || query.length > 200) throw new HttpError(400, 'Enter 1 to 200 characters to search');
+      const showHidden = url.searchParams.get('hidden') === '1';
+      return sendJson(res, 200, { path: dir, entries: await searchDirectory(dir, query, { showHidden }) });
     }
     if (url.pathname === '/api/file') {
       const file = await authorizedPath(url.searchParams.get('path'));

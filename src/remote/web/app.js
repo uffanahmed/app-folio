@@ -42,6 +42,8 @@ const ICON_PATHS = {
   eye: ['M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z', 'M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z'],
   edit: ['M4 20h4L19 9l-4-4L4 16z', 'M13.5 6.5l4 4'],
   duplicate: ['M8 8h12v12H8z', 'M16 8V4H4v12h4'],
+  search: ['M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z', 'M16 16l5 5'],
+  select: ['M4 4h16v16H4z', 'M8 12.5l3 3 5-6'],
 };
 
 const state = {
@@ -62,6 +64,10 @@ const state = {
   showHidden: localStorage.getItem(HIDDEN_KEY) === '1',
   known: new Map(),
   clipboard: null,
+  query: '',
+  deep: false,
+  results: null,
+  selectMode: false,
 };
 
 /* ---------- helpers ---------- */
@@ -209,7 +215,9 @@ function sortEntries(list) {
 // The entries the current view shows, in display order. Keyboard focus indexes into this list.
 function visible() {
   if (state.path === '') return state.roots.map(rootEntry);
-  return sortEntries(state.entries);
+  if (state.deep && state.query.trim()) return sortEntries(state.results ?? []);
+  const needle = state.query.trim().toLowerCase();
+  return sortEntries(needle ? state.entries.filter((entry) => entry.name.toLowerCase().includes(needle)) : state.entries);
 }
 
 /* ---------- api ---------- */
@@ -237,6 +245,7 @@ async function load(target, focusName = null) {
     state.roots = rootsBody.roots;
     state.places = rootsBody.places ?? [];
     renderBookmarks();
+    if (target !== state.path) clearSearch();
     state.path = target;
     state.entries = listBody?.entries ?? [];
     const names = visible();
@@ -309,6 +318,15 @@ function pick(index, event = {}) {
   const items = visible();
   const entry = items[index];
   if (!entry) return;
+  if (state.selectMode && !event.shiftKey) {
+    const next = new Set(state.selected);
+    if (next.has(entry.path)) next.delete(entry.path);
+    else next.add(entry.path);
+    state.selected = next;
+    state.focus = index;
+    markFocus();
+    return;
+  }
   if (event.shiftKey) {
     const from = Math.min(state.focus, index);
     const to = Math.max(state.focus, index);
@@ -332,11 +350,98 @@ function selectAll() {
   return true;
 }
 
+/* ---------- search ---------- */
+
+let searchTimer = 0;
+let searchToken = 0;
+
+function openSearch() {
+  if (state.path === '') return;
+  $('search-bar').hidden = false;
+  $('btn-search').setAttribute('aria-pressed', 'true');
+  $('search-input').focus();
+  $('search-input').select();
+}
+
+function clearSearch() {
+  clearTimeout(searchTimer);
+  searchToken += 1;
+  state.query = '';
+  state.deep = false;
+  state.results = null;
+  $('search-input').value = '';
+  $('search-deep').checked = false;
+  $('search-bar').hidden = true;
+  $('btn-search').setAttribute('aria-pressed', 'false');
+}
+
+function closeSearch() {
+  clearSearch();
+  renderAll();
+}
+
+// Filtering the current folder is instant. "Include subfolders" asks the server for a bounded recursive search.
+function onSearchInput() {
+  state.query = $('search-input').value;
+  state.focus = 0;
+  scheduleDeepSearch();
+  renderView();
+  renderCount();
+}
+
+function scheduleDeepSearch() {
+  clearTimeout(searchTimer);
+  const token = ++searchToken;
+  const query = state.query.trim();
+  state.results = null;
+  if (!state.deep || !query) return;
+  setStatus('Searching…');
+  searchTimer = setTimeout(async () => {
+    try {
+      const body = await api(`/api/search?path=${enc(state.path)}&q=${enc(query)}&hidden=${state.showHidden ? 1 : 0}`);
+      if (token !== searchToken) return;
+      remember(body.entries);
+      state.results = body.entries;
+      state.focus = 0;
+      renderView();
+      renderCount();
+    } catch (error) {
+      if (token !== searchToken) return;
+      state.results = [];
+      toast(error.message, true);
+      renderView();
+      renderCount();
+    }
+  }, 250);
+}
+
+/* ---------- touch selection ---------- */
+
+function setSelectMode(on) {
+  state.selectMode = on;
+  document.body.classList.toggle('select-mode', on);
+  $('btn-select').setAttribute('aria-pressed', String(on));
+  if (!on) state.selected = new Set();
+  markFocus();
+}
+
+// The bottom bar appears in touch selection mode and offers the actions that act on the selected items.
+function renderSelectBar() {
+  const bar = $('select-bar');
+  bar.hidden = !state.selectMode;
+  if (!state.selectMode) return;
+  const count = state.selected.size;
+  $('select-count').textContent = count ? `${count} selected` : 'Tap items to select';
+  for (const id of ['select-copy', 'select-cut', 'select-delete', 'select-download']) $(id).disabled = count === 0;
+  $('select-paste').hidden = !state.clipboard || state.path === '';
+}
+
 function moveFocus(delta) {
   select(state.focus + delta);
 }
 
 function activate(index) {
+  if (state.selectMode) return;
   const entry = visible()[index];
   if (!entry) return;
   if (entry.isDirectory) navigate(entry.path);
@@ -411,6 +516,7 @@ function renderToolbar() {
   $('btn-back').disabled = state.history.length === 0;
   $('btn-forward').disabled = state.forward.length === 0;
   $('btn-up').disabled = parentOf(state.path) === null;
+  $('btn-search').disabled = state.path === '';
 }
 
 function renderCount() {
@@ -428,6 +534,11 @@ function renderView() {
   const items = visible();
   if (!items.length) {
     view.replaceChildren();
+    const query = state.query.trim();
+    if (query && state.path !== '') {
+      setStatus(state.deep && state.results === null ? 'Searching…' : `No matches for “${query}”.`);
+      return;
+    }
     setStatus(state.path === '' ? 'No shared locations yet. Turn on folders in the Folio control panel on your Mac.' : 'This folder is empty.');
     return;
   }
@@ -537,6 +648,7 @@ function markFocus() {
     node.classList.toggle('is-cut', cut.has(node.dataset.path));
   });
   view.querySelector('.is-focus')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  renderSelectBar();
 }
 
 function gridColumns() {
@@ -650,6 +762,11 @@ function onKeyDown(event) {
   if (!$('dialog').hidden) {
     if (event.key === 'Escape') closeDialog(false);
     else if (event.key === 'Enter') closeDialog(true);
+    return;
+  }
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f' && $('preview').hidden) {
+    event.preventDefault();
+    openSearch();
     return;
   }
   const target = event.target;
@@ -1333,6 +1450,9 @@ function setIcons() {
     'btn-upload': 'upload',
     'btn-newfolder': 'newFolder',
     'btn-hidden': 'eye',
+    'btn-search': 'search',
+    'btn-select': 'select',
+    'search-close': 'close',
     'btn-back': 'back',
     'btn-forward': 'forward',
     'btn-up': 'up',
@@ -1360,6 +1480,30 @@ function bindEvents() {
   });
   $('btn-newfolder').addEventListener('click', createFolder);
   $('btn-hidden').addEventListener('click', toggleHidden);
+  $('btn-search').addEventListener('click', () => ($('search-bar').hidden ? openSearch() : closeSearch()));
+  $('btn-select').addEventListener('click', () => setSelectMode(!state.selectMode));
+  $('search-input').addEventListener('input', onSearchInput);
+  $('search-input').addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeSearch();
+      $('view').focus();
+    }
+  });
+  $('search-deep').addEventListener('change', (event) => {
+    state.deep = event.target.checked;
+    scheduleDeepSearch();
+    renderView();
+    renderCount();
+  });
+  $('search-close').addEventListener('click', closeSearch);
+  $('select-all').addEventListener('click', selectAll);
+  $('select-copy').addEventListener('click', () => clipboardKey('copy'));
+  $('select-cut').addEventListener('click', () => clipboardKey('cut'));
+  $('select-paste').addEventListener('click', () => paste());
+  $('select-delete').addEventListener('click', () => trashPaths(selectedPaths()));
+  $('select-download').addEventListener('click', () => downloadEntries(selectedEntries()));
+  $('select-done').addEventListener('click', () => setSelectMode(false));
   syncHiddenButton();
   $('btn-bookmarks').addEventListener('click', () => toggleBookmarks());
   $('bm-panel').addEventListener('click', (event) => {
@@ -1393,7 +1537,7 @@ function bindEvents() {
   // A press on empty space, anywhere outside the items, clears the selection. Modifier clicks and form controls keep it.
   document.addEventListener('pointerdown', (event) => {
     if ($('app').hidden || event.metaKey || event.ctrlKey || event.shiftKey) return;
-    if (event.target.closest?.('[data-path], .ctx-menu, #dialog, #upload-panel, input, textarea, select')) return;
+    if (event.target.closest?.('[data-path], .ctx-menu, .select-bar, #dialog, #upload-panel, input, textarea, select')) return;
     if (!state.selected.size) return;
     state.selected = new Set();
     markFocus();
