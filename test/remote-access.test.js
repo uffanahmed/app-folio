@@ -111,6 +111,35 @@ test('relative upload names reject traversal, absolute and empty segments', () =
   assert.equal(splitRelativeName('a\\b.txt'), null);
 });
 
+test('folio trash keeps items until restored or purged, renaming on restore conflicts', async () => {
+  const { createFolioTrash } = require('../src/remote/folio-trash');
+  const root = fs.mkdtempSync(path.join(process.env.TMPDIR ?? os.tmpdir(), 'folio-trash-'));
+  try {
+    const trash = createFolioTrash(path.join(root, 'trash'));
+    const home = path.join(root, 'home');
+    fs.mkdirSync(home);
+    const source = path.join(home, 'a.txt');
+    fs.writeFileSync(source, 'one');
+
+    await trash.add(source);
+    assert.equal(fs.existsSync(source), false);
+    const [item] = await trash.list();
+    assert.equal(item.name, 'a.txt');
+    assert.equal(item.originalPath, source);
+
+    fs.writeFileSync(source, 'taken');
+    assert.equal(await trash.restore(item.id, home), 'a (2).txt');
+    assert.equal(fs.readFileSync(path.join(home, 'a (2).txt'), 'utf8'), 'one');
+    assert.equal((await trash.list()).length, 0);
+
+    await trash.add(source);
+    assert.equal(await trash.purge(null), 1);
+    assert.equal((await trash.list()).length, 0);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('transfers never overwrite existing names and move removes the source', async () => {
   const { transferEntry, isSameOrInside } = require('../src/remote/files');
   const root = fs.mkdtempSync(path.join(process.env.TMPDIR ?? os.tmpdir(), 'folio-transfer-'));

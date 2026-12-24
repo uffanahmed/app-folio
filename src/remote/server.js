@@ -8,7 +8,9 @@ const { spawn } = require('node:child_process');
 const { pipeline } = require('node:stream/promises');
 const { isPathAllowed, enabledRoots, isShareRoot } = require('./access-rules');
 const { listDirectory, searchDirectory, parseRange, mimeOf } = require('./browse');
-const { splitRelativeName, openAvailableFile, transferEntry, describeEntry, isSameOrInside } = require('./files');
+const { splitRelativeName, openAvailableFile, transferEntry, moveEntry, describeEntry, isSameOrInside } = require('./files');
+
+const UNDO_LIMIT = 30;
 
 const SESSION_COOKIE = 'folio_session';
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
@@ -40,12 +42,19 @@ class HttpError extends Error {
 //   verifyLogin     async (password) => boolean
 //   getTls          async () => { cert, key }
 //   getAddresses    () => string[] of LAN IPv4 addresses
-//   trashItem       async (absolutePath) => void, moves to the Mac Trash
+//   trash           { list, find, add, restore, purge } from folio-trash.js
 function createRemoteServer(deps) {
   const sessions = new Map(); // token -> expiresAt
   const failures = new Map(); // ip -> { count, lockedUntil }
+  const undoStack = []; // in memory only: { type: 'move', from, to } or { type: 'copy', to }
   let server = null;
   let info = null;
+
+  const recordUndo = (action) => {
+    undoStack.push(action);
+    if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+  };
+  const exists = (target) => fsp.lstat(target).then(() => true, () => false);
 
   const sessionFromRequest = (req) => {
     const match = new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([A-Za-z0-9_-]+)`).exec(req.headers.cookie ?? '');
@@ -202,7 +211,8 @@ function createRemoteServer(deps) {
     let count = 0;
     for (const source of sources) {
       if (body.op === 'cut' && path.dirname(source) === dest) continue;
-      await transferEntry(body.op, source, dest);
+      const target = await transferEntry(body.op, source, dest);
+      recordUndo(body.op === 'cut' ? { type: 'move', from: source, to: target } : { type: 'copy', to: target });
       count += 1;
     }
     sendJson(res, 200, { ok: true, count });
@@ -233,7 +243,10 @@ function createRemoteServer(deps) {
     if (target !== source && (await fsp.lstat(target).then(() => true, () => false))) {
       throw new HttpError(409, 'A file or folder with this name already exists');
     }
-    await fsp.rename(source, target);
+    if (target !== source) {
+      await fsp.rename(source, target);
+      recordUndo({ type: 'move', from: source, to: target });
+    }
     sendJson(res, 200, { ok: true, name });
   }
 
@@ -247,10 +260,14 @@ function createRemoteServer(deps) {
       if (isShareRoot(source, scope)) throw new HttpError(400, 'Shared folders cannot be duplicated');
       sources.push(source);
     }
-    for (const source of sources) await transferEntry('copy', source, path.dirname(source));
+    for (const source of sources) {
+      const target = await transferEntry('copy', source, path.dirname(source));
+      recordUndo({ type: 'copy', to: target });
+    }
     sendJson(res, 200, { ok: true, count: sources.length });
   }
 
+  // Deleted items go to Folio Trash, not the Mac Trash, so they can be restored from the web view.
   async function handleTrash(req, res) {
     const body = await readJson(req, MAX_ACTION_BYTES);
     const rawPaths = requireList(body.paths);
@@ -261,8 +278,84 @@ function createRemoteServer(deps) {
       if (isShareRoot(entry, scope)) throw new HttpError(400, 'Shared folders cannot be moved to Trash');
       targets.push(entry);
     }
-    for (const target of targets) await deps.trashItem(target);
+    for (const target of targets) await deps.trash.add(target);
     sendJson(res, 200, { ok: true, count: targets.length });
+  }
+
+  // Reverses the last move, rename, copy or duplicate. A copy goes to Folio Trash rather than being deleted outright.
+  // The entry is taken off the stack while it runs and put back if it fails, so the user can retry.
+  async function handleUndo(req, res) {
+    const action = undoStack.pop();
+    if (!action) throw new HttpError(409, 'Nothing to undo');
+    try {
+      if (action.type === 'move') {
+        if (!(await exists(action.to))) throw new HttpError(409, 'The item was moved or deleted, so it cannot be undone');
+        if (await exists(action.from)) throw new HttpError(409, 'Something already exists at the original location');
+        await authorizedPath(path.dirname(action.from));
+        await moveEntry(action.to, action.from);
+      } else {
+        if (!(await exists(action.to))) throw new HttpError(409, 'The copy was moved or deleted, so it cannot be undone');
+        await deps.trash.add(action.to);
+      }
+    } catch (error) {
+      undoStack.push(action);
+      throw error;
+    }
+    sendJson(res, 200, { ok: true });
+  }
+
+  async function handleTrashList(req, res) {
+    const items = (await deps.trash.list()).map(({ id, name, originalPath, isDirectory, deletedMs }) => ({
+      id,
+      name,
+      originalPath,
+      isDirectory,
+      deletedMs,
+    }));
+    sendJson(res, 200, { items });
+  }
+
+  // Makes sure the original folder exists again. Missing folders are recreated only when the nearest existing ancestor is in scope.
+  async function ensureRestoreFolder(parent) {
+    let existing = parent;
+    while (!(await exists(existing))) {
+      const up = path.dirname(existing);
+      if (up === existing) break;
+      existing = up;
+    }
+    await authorizedPath(existing);
+    if (!(await exists(parent))) await fsp.mkdir(parent, { recursive: true });
+    await authorizedPath(parent);
+  }
+
+  async function handleTrashRestore(req, res) {
+    const body = await readJson(req, MAX_ACTION_BYTES);
+    const ids = requireList(body.ids);
+    let count = 0;
+    const failed = [];
+    for (const id of ids) {
+      const record = await deps.trash.find(id);
+      if (!record) {
+        failed.push({ name: id, error: 'No longer in Folio Trash' });
+        continue;
+      }
+      try {
+        const parent = path.dirname(record.originalPath);
+        await ensureRestoreFolder(parent);
+        await deps.trash.restore(id, parent);
+        count += 1;
+      } catch (error) {
+        failed.push({ name: record.name, error: error instanceof HttpError ? error.message : 'Could not restore' });
+      }
+    }
+    sendJson(res, 200, { ok: failed.length === 0, count, failed });
+  }
+
+  async function handleTrashDelete(req, res) {
+    const body = await readJson(req, MAX_ACTION_BYTES);
+    const ids = body.all === true ? null : requireList(body.ids);
+    const count = await deps.trash.purge(ids);
+    sendJson(res, 200, { ok: true, count });
   }
 
   function serveZip(req, res, dir) {
@@ -321,6 +414,10 @@ function createRemoteServer(deps) {
     if (req.method === 'POST' && url.pathname === '/api/mkdir') return handleMkdir(req, res);
     if (req.method === 'POST' && url.pathname === '/api/rename') return handleRename(req, res);
     if (req.method === 'POST' && url.pathname === '/api/duplicate') return handleDuplicate(req, res);
+    if (req.method === 'POST' && url.pathname === '/api/undo') return handleUndo(req, res);
+    if (req.method === 'POST' && url.pathname === '/api/trash/restore') return handleTrashRestore(req, res);
+    if (req.method === 'POST' && url.pathname === '/api/trash/delete') return handleTrashDelete(req, res);
+    if (req.method === 'GET' && url.pathname === '/api/trash') return handleTrashList(req, res);
     if (req.method === 'POST' && url.pathname === '/api/bookmarks') {
       const body = await readJson(req, MAX_ACTION_BYTES);
       if (!Array.isArray(body.bookmarks)) throw new HttpError(400, 'Bookmarks must be a list');

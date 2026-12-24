@@ -49,13 +49,8 @@ async function availableDestination(dir, name) {
 // True when `child` is `parent` itself or lives somewhere below it. Both paths must already be resolved.
 const isSameOrInside = (child, parent) => child === parent || child.startsWith(parent.endsWith(path.sep) ? parent : parent + path.sep);
 
-// Copies or moves one item into dir. Moves fall back to copy + delete when the source is on another volume.
-async function transferEntry(op, source, dir) {
-  const target = await availableDestination(dir, path.basename(source));
-  if (op === 'copy') {
-    await fsp.cp(source, target, COPY_OPTIONS);
-    return target;
-  }
+// Moves one item to an exact path. Falls back to copy + delete when the source is on another volume.
+async function moveEntry(source, target) {
   try {
     await fsp.rename(source, target);
   } catch (error) {
@@ -63,6 +58,16 @@ async function transferEntry(op, source, dir) {
     await fsp.cp(source, target, COPY_OPTIONS);
     await fsp.rm(source, { recursive: true, force: true });
   }
+}
+
+// Copies or moves one item into dir, picking a free name. Returns the new path.
+async function transferEntry(op, source, dir) {
+  const target = await availableDestination(dir, path.basename(source));
+  if (op === 'copy') {
+    await fsp.cp(source, target, COPY_OPTIONS);
+    return target;
+  }
+  await moveEntry(source, target);
   return target;
 }
 
@@ -88,6 +93,8 @@ async function describeEntry(target) {
 module.exports = {
   splitRelativeName,
   openAvailableFile,
+  availableDestination,
+  moveEntry,
   transferEntry,
   describeEntry,
   isSameOrInside,

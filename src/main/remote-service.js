@@ -2,9 +2,9 @@ const fsp = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
-const { shell } = require('electron');
 const { createRemoteStore, normalizeBookmarks } = require('../remote/remote-store');
 const { createRemoteServer } = require('../remote/server');
+const { createFolioTrash } = require('../remote/folio-trash');
 const { createThumbnailService } = require('../remote/thumbnails');
 const { ensureCertificate } = require('../remote/tls');
 const credentials = require('../remote/credentials');
@@ -55,7 +55,7 @@ function createRemoteService({ userDataDir, windows }) {
     },
     getTls: () => ensureCertificate(path.join(userDataDir, 'remote-tls'), lanAddresses()),
     getAddresses: lanAddresses,
-    trashItem: (target) => shell.trashItem(target),
+    trash: createFolioTrash(path.join(userDataDir, 'remote-trash')),
     getBookmarks: () => store.get().bookmarks,
     setBookmarks: (list) => {
       const bookmarks = normalizeBookmarks(list);

@@ -907,3 +907,18 @@ body.select-mode .stage { padding-bottom: 84px; }
 .select-actions .btn { min-height: 38px; padding: 0 12px; }
 .select-actions .btn.danger { color: var(--danger); }
 .select-actions .btn:disabled { opacity: 0.45; }
+
+.trash-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.trash-bar p { margin: 0; font-size: 13px; }
+.trash-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.trash-actions .btn.danger { color: var(--danger); }
+.trash-actions .btn:disabled { opacity: 0.45; }
+.trash-list { list-style: none; margin: 0; padding: 6px; display: grid; gap: 2px; }
+.trash-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.trash-row:hover { background: var(--glass); }
+.trash-row.selected { background: var(--accent-soft); }
+.trash-meta { display: grid; min-width: 0; }
+.trash-name, .trash-origin { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trash-name { font-size: 14px; }
+.trash-origin { font-size: 12px; }
+.trash-date { font-size: 12px; white-space: nowrap; }

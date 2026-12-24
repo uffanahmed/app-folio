@@ -44,6 +44,7 @@ const ICON_PATHS = {
   duplicate: ['M8 8h12v12H8z', 'M16 8V4H4v12h4'],
   search: ['M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z', 'M16 16l5 5'],
   select: ['M4 4h16v16H4z', 'M8 12.5l3 3 5-6'],
+  undo: ['M9 14L4 9l5-5', 'M4 9h10.5a5.5 5.5 0 0 1 0 11H11'],
 };
 
 const state = {
@@ -68,6 +69,9 @@ const state = {
   deep: false,
   results: null,
   selectMode: false,
+  trashMode: false,
+  trashItems: [],
+  trashSelected: new Set(),
 };
 
 /* ---------- helpers ---------- */
@@ -234,6 +238,7 @@ async function api(url, options = {}) {
 
 async function load(target, focusName = null) {
   const token = ++state.navToken;
+  state.trashMode = false;
   state.listings.clear();
   setStatus('Loading…');
   try {
@@ -260,7 +265,7 @@ async function load(target, focusName = null) {
 }
 
 function navigate(target, focusName = null) {
-  if (target === state.path) return;
+  if (target === state.path && !state.trashMode) return;
   state.history.push(state.path);
   state.forward = [];
   load(target, focusName);
@@ -285,6 +290,10 @@ function goUp() {
 }
 
 function refresh() {
+  if (state.trashMode) {
+    loadTrash();
+    return;
+  }
   load(state.path, visible()[state.focus]?.name ?? null);
 }
 
@@ -428,8 +437,8 @@ function setSelectMode(on) {
 // The bottom bar appears in touch selection mode and offers the actions that act on the selected items.
 function renderSelectBar() {
   const bar = $('select-bar');
-  bar.hidden = !state.selectMode;
-  if (!state.selectMode) return;
+  bar.hidden = !state.selectMode || state.trashMode;
+  if (bar.hidden) return;
   const count = state.selected.size;
   $('select-count').textContent = count ? `${count} selected` : 'Tap items to select';
   for (const id of ['select-copy', 'select-cut', 'select-delete', 'select-download']) $(id).disabled = count === 0;
@@ -484,6 +493,14 @@ function renderAll() {
 }
 
 function renderCrumbs() {
+  if (state.trashMode) {
+    $('crumbs').replaceChildren(
+      h('button', { type: 'button', class: 'crumb', onclick: () => navigate(''), text: 'Locations' }),
+      h('span', { class: 'sep', 'aria-hidden': 'true', text: '›' }),
+      h('span', { class: 'crumb current', text: 'Folio Trash' }),
+    );
+    return;
+  }
   const crumbs = [{ label: 'Locations', path: '' }];
   if (state.path) {
     const chain = ancestry();
@@ -511,20 +528,26 @@ function renderToolbar() {
   document.querySelectorAll('[data-view]').forEach((button) => {
     button.setAttribute('aria-selected', String(button.dataset.view === state.view));
   });
-  $('btn-upload').disabled = state.path === '';
-  $('btn-newfolder').disabled = state.path === '';
+  const folderActions = !state.trashMode && state.path !== '';
+  $('btn-upload').disabled = !folderActions;
+  $('btn-newfolder').disabled = !folderActions;
+  $('btn-search').disabled = !folderActions;
+  $('btn-trash').setAttribute('aria-pressed', String(state.trashMode));
   $('btn-back').disabled = state.history.length === 0;
   $('btn-forward').disabled = state.forward.length === 0;
   $('btn-up').disabled = parentOf(state.path) === null;
-  $('btn-search').disabled = state.path === '';
 }
 
 function renderCount() {
-  const count = visible().length;
+  const count = state.trashMode ? state.trashItems.length : visible().length;
   $('count').textContent = count ? `${count} item${count === 1 ? '' : 's'}` : '';
 }
 
 function renderView() {
+  if (state.trashMode) {
+    renderTrash();
+    return;
+  }
   const view = $('view');
   view.dataset.mode = state.view;
   if (state.view === 'columns') {
@@ -764,7 +787,7 @@ function onKeyDown(event) {
     else if (event.key === 'Enter') closeDialog(true);
     return;
   }
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f' && $('preview').hidden) {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f' && $('preview').hidden && !state.trashMode) {
     event.preventDefault();
     openSearch();
     return;
@@ -779,6 +802,21 @@ function onKeyDown(event) {
     if (key === 'Escape' || (key === ' ' && !mediaFocused)) closePreview();
     else if (key === 'ArrowLeft') stepPreview(-1);
     else if (key === 'ArrowRight') stepPreview(1);
+    else return;
+    event.preventDefault();
+    return;
+  }
+
+  if (mod && key.toLowerCase() === 'z' && !event.shiftKey) {
+    event.preventDefault();
+    undo();
+    return;
+  }
+
+  // Folio Trash only has its own actions, so folder shortcuts such as paste or delete must not run there.
+  if (state.trashMode) {
+    if (key === 'r' || key === 'R') refresh();
+    else if (key === 'Escape') navigate(state.path);
     else return;
     event.preventDefault();
     return;
@@ -935,17 +973,18 @@ async function trashPaths(paths) {
   const list = h('ul', { class: 'dialog-list' },
     ...names.slice(0, 6).map((name) => h('li', { text: name })),
     names.length > 6 ? h('li', { class: 'muted', text: `and ${names.length - 6} more` }) : null);
+  const body = h('div', {}, list, h('p', { class: 'muted', text: 'They will move to Folio Trash. Restore them from the Trash button in this view.' }));
   const ok = await openDialog({
-    title: 'Move to Trash?',
-    body: h('div', {}, list, h('p', { class: 'muted', text: 'They will move to the Trash on this Mac, where you can restore them.' })),
-    okLabel: 'Move to Trash',
+    title: 'Move to Folio Trash?',
+    body,
+    okLabel: 'Move to Folio Trash',
     danger: true,
   });
   if (!ok) return;
   try {
     await post('/api/trash', { paths });
     if (state.clipboard?.paths.some((path) => paths.includes(path))) state.clipboard = null;
-    toast(`Moved ${paths.length} item${paths.length === 1 ? '' : 's'} to Trash`);
+    toast(`Moved ${paths.length} item${paths.length === 1 ? '' : 's'} to Folio Trash`);
     refresh();
   } catch (error) {
     toast(error.message, true);
@@ -974,6 +1013,7 @@ async function showInfo(entry) {
 }
 
 async function startUpload(items, dir) {
+  if (state.trashMode) return;
   if (!items.length) return;
   if (!dir) {
     toast('Open a folder before uploading.', true);
@@ -1035,6 +1075,118 @@ async function duplicatePaths(paths) {
   } catch (error) {
     toast(error.message, true);
   }
+}
+
+async function undo() {
+  try {
+    await post('/api/undo', {});
+    toast('Undone');
+    refresh();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+function openTrash() {
+  state.trashMode = true;
+  state.trashSelected = new Set();
+  state.selected = new Set();
+  closeSearch();
+  setStatus('Loading…');
+  loadTrash();
+}
+
+async function loadTrash() {
+  try {
+    const body = await api('/api/trash');
+    if (!state.trashMode) return;
+    state.trashItems = body.items;
+    state.trashSelected = new Set([...state.trashSelected].filter((id) => body.items.some((item) => item.id === id)));
+    renderAll();
+  } catch (error) {
+    if (state.trashMode) setStatus(error.message, true);
+  }
+}
+
+function toggleTrashItem(id) {
+  if (state.trashSelected.has(id)) state.trashSelected.delete(id);
+  else state.trashSelected.add(id);
+  renderAll();
+}
+
+function renderTrash() {
+  const view = $('view');
+  const items = state.trashItems;
+  if (!items.length) {
+    view.replaceChildren();
+    setStatus('Folio Trash is empty. Items you delete from the web view wait here.');
+    return;
+  }
+  setStatus('');
+  const selected = state.trashSelected;
+  const count = selected.size;
+  const bar = h('div', { class: 'trash-bar' },
+    h('p', { class: 'muted', text: 'Restore puts items back where they were. Delete forever cannot be undone.' }),
+    h('div', { class: 'trash-actions' },
+      h('button', { type: 'button', class: 'btn', text: 'Restore', disabled: count === 0, onclick: () => restoreTrash([...selected]) }),
+      h('button', { type: 'button', class: 'btn danger', text: 'Delete forever', disabled: count === 0, onclick: () => purgeTrash([...selected]) }),
+      h('button', { type: 'button', class: 'btn danger', text: 'Empty Trash', onclick: () => purgeTrash(null) }),
+    ),
+  );
+  const rows = items.map((item) => {
+    const isSelected = selected.has(item.id);
+    return h('li', {
+      class: `trash-row${isSelected ? ' selected' : ''}`,
+      role: 'option',
+      'aria-selected': String(isSelected),
+      title: item.originalPath,
+      onclick: () => toggleTrashItem(item.id),
+    },
+      iconNode(item.isDirectory ? 'folder' : 'file'),
+      h('span', { class: 'trash-meta' },
+        h('span', { class: 'trash-name', text: item.name }),
+        h('span', { class: 'trash-origin muted', text: `From ${parentOf(item.originalPath) ?? item.originalPath}` }),
+      ),
+      h('span', { class: 'trash-date muted', text: formatDate(item.deletedMs) }),
+    );
+  });
+  view.replaceChildren(bar, h('ul', { class: 'trash-list', role: 'listbox', 'aria-multiselectable': 'true', 'aria-label': 'Folio Trash items' }, ...rows));
+}
+
+async function restoreTrash(ids) {
+  if (!ids.length) return;
+  try {
+    const body = await post('/api/trash/restore', { ids });
+    if (body.failed.length) {
+      toast(`Restored ${body.count}. ${body.failed[0].name}: ${body.failed[0].error}`, true);
+    } else {
+      toast(`Restored ${body.count} item${body.count === 1 ? '' : 's'}`);
+    }
+  } catch (error) {
+    toast(error.message, true);
+  }
+  state.trashSelected = new Set();
+  loadTrash();
+}
+
+async function purgeTrash(ids) {
+  const count = ids ? ids.length : state.trashItems.length;
+  if (!count) return;
+  const ok = await openDialog({
+    title: ids ? 'Delete forever?' : 'Empty Folio Trash?',
+    body: h('p', { class: 'muted', text: `${count} item${count === 1 ? '' : 's'} will be deleted permanently. This cannot be undone.` }),
+    okLabel: ids ? 'Delete forever' : 'Empty Trash',
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    const body = await post('/api/trash/delete', ids ? { ids } : { all: true });
+    toast(`Deleted ${body.count} item${body.count === 1 ? '' : 's'} permanently`);
+  } catch (error) {
+    toast(error.message, true);
+  }
+  state.trashSelected = new Set();
+  loadTrash();
 }
 
 async function createFolder() {
@@ -1369,11 +1521,11 @@ function onContextMenu(event) {
   const node = event.target.closest?.('[data-path]');
   if (!node) {
     showMenu(event.clientX, event.clientY, [
-      { label: 'New folder', icon: 'newFolder', disabled: !state.path, run: createFolder },
-      { label: 'Paste', icon: 'paste', disabled: !state.clipboard || !state.path, run: () => paste() },
+      { label: 'New folder', icon: 'newFolder', disabled: !state.path || state.trashMode, run: createFolder },
+      { label: 'Paste', icon: 'paste', disabled: !state.clipboard || !state.path || state.trashMode, run: () => paste() },
       { separator: true },
-      { label: 'Upload files…', icon: 'upload', disabled: !state.path, run: () => $('file-input').click() },
-      { label: 'Upload folder…', icon: 'folder', disabled: !state.path, run: () => $('folder-input').click() },
+      { label: 'Upload files…', icon: 'upload', disabled: !state.path || state.trashMode, run: () => $('file-input').click() },
+      { label: 'Upload folder…', icon: 'folder', disabled: !state.path || state.trashMode, run: () => $('folder-input').click() },
     ]);
     return;
   }
@@ -1449,6 +1601,8 @@ function setIcons() {
   const named = {
     'btn-upload': 'upload',
     'btn-newfolder': 'newFolder',
+    'btn-undo': 'undo',
+    'btn-trash': 'trash',
     'btn-hidden': 'eye',
     'btn-search': 'search',
     'btn-select': 'select',
@@ -1479,6 +1633,8 @@ function bindEvents() {
     ]);
   });
   $('btn-newfolder').addEventListener('click', createFolder);
+  $('btn-undo').addEventListener('click', undo);
+  $('btn-trash').addEventListener('click', () => (state.trashMode ? navigate(state.path) : openTrash()));
   $('btn-hidden').addEventListener('click', toggleHidden);
   $('btn-search').addEventListener('click', () => ($('search-bar').hidden ? openSearch() : closeSearch()));
   $('btn-select').addEventListener('click', () => setSelectMode(!state.selectMode));
