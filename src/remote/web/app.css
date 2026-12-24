@@ -175,9 +175,8 @@ button, input { font: inherit; color: inherit; }
 .login-mark, .brand-mark {
   width: 44px;
   height: 44px;
-  border-radius: 14px;
-  background: url('icon.svg') center / cover no-repeat;
-  box-shadow: 0 10px 30px var(--accent-soft);
+  background: url('icon-512.png') center / contain no-repeat;
+  filter: drop-shadow(0 10px 18px var(--accent-soft));
 }
 
 @keyframes rise {
