@@ -1046,6 +1046,50 @@ async function loadText(entry, pre) {
 
 /* ---------- auth ---------- */
 
+const LOGIN_TAGLINES = [
+  'Your Mac\u2019s files, on any device.',
+  'Browse securely from anywhere on your network.',
+  'Copy, move and preview without leaving the browser.',
+];
+let loginTypeTimer = null;
+
+// Types the login tagline, pauses, erases, then moves to the next phrase.
+function startLoginTypewriter() {
+  const node = $('login-tagline');
+  if (!node || loginTypeTimer) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    node.textContent = LOGIN_TAGLINES[0];
+    return;
+  }
+  let phrase = 0;
+  let index = 0;
+  let deleting = false;
+  const tick = () => {
+    const text = LOGIN_TAGLINES[phrase];
+    if (!deleting) {
+      index += 1;
+      node.textContent = text.slice(0, index);
+      if (index === text.length) {
+        deleting = true;
+        loginTypeTimer = setTimeout(tick, 1800);
+        return;
+      }
+      loginTypeTimer = setTimeout(tick, 60 + Math.random() * 40);
+    } else {
+      index -= 1;
+      node.textContent = text.slice(0, index);
+      if (index === 0) {
+        deleting = false;
+        phrase = (phrase + 1) % LOGIN_TAGLINES.length;
+        loginTypeTimer = setTimeout(tick, 400);
+        return;
+      }
+      loginTypeTimer = setTimeout(tick, 30);
+    }
+  };
+  tick();
+}
+
 function showLogin(message = '') {
   state.editing = null;
   closePreview();
@@ -1053,9 +1097,12 @@ function showLogin(message = '') {
   $('login').hidden = false;
   $('login-error').textContent = message;
   $('login-pass').focus();
+  startLoginTypewriter();
 }
 
 async function enter() {
+  clearTimeout(loginTypeTimer);
+  loginTypeTimer = null;
   $('login').hidden = true;
   $('app').hidden = false;
   state.history = [];

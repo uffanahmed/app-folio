@@ -16,9 +16,12 @@
 
     <section id="login" class="login" hidden>
       <form id="login-form" class="login-card" autocomplete="on">
-        <div class="login-mark" id="login-mark" aria-hidden="true"></div>
-        <h1>Folio Remote</h1>
-        <p class="muted">Enter the password you set on your Mac.</p>
+        <header class="login-head">
+          <div class="login-mark" id="login-mark" aria-hidden="true"></div>
+          <h1 class="login-title"><span class="typed">Folio Remote</span></h1>
+          <p class="login-tagline" id="login-tagline" aria-hidden="true"></p>
+        </header>
+        <p class="muted login-hint">Enter the password you set on your Mac.</p>
         <label class="field">
           <span>Password</span>
           <input id="login-pass" name="password" type="password" autocomplete="current-password" required />
