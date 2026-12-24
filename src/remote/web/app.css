@@ -617,6 +617,18 @@ button, input { font: inherit; color: inherit; }
   color: var(--muted);
 }
 .side-hint { margin: 10px 8px 0; font-size: 12px; line-height: 1.4; }
+.recent-clear {
+  margin: 6px 8px 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.recent-clear:hover { text-decoration: underline; }
+.recent-clear[hidden] { display: none; }
 .bookmarks { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .bookmark { display: flex; align-items: center; border-radius: 9px; }
 .bookmark:hover { background: var(--glass-strong); }

@@ -236,6 +236,8 @@ function registerRemoteIpc({ remoteService }) {
   ipcMain.handle('remote:enable', () => remoteService.enable());
   ipcMain.handle('remote:disable', () => remoteService.disable());
   ipcMain.handle('remote:update-scope', (_event, scope) => remoteService.updateScope(scope));
+  ipcMain.handle('remote:block-device', (_event, ip) => remoteService.blockDevice(ip));
+  ipcMain.handle('remote:unblock-device', (_event, ip) => remoteService.unblockDevice(ip));
   ipcMain.handle('remote:copy-text', (_event, text) => {
     if (typeof text === 'string') clipboard.writeText(text);
   });

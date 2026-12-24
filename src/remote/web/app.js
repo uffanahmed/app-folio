@@ -2055,6 +2055,15 @@ async function recordRecent(path) {
   }
 }
 
+async function clearRecent() {
+  try {
+    state.recent = (await post('/api/recent/clear', {})).recent;
+    renderRecent();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
 function renderRecent() {
   const build = () => state.recent.map((item) => h('li', { class: 'bookmark', title: item.path },
     h('button', {
@@ -2065,6 +2074,7 @@ function renderRecent() {
   $('recent-hint').hidden = state.recent.length > 0;
   $('recent').replaceChildren(...build());
   $('recent-menu').replaceChildren(...build());
+  document.querySelectorAll('[data-clear-recent]').forEach((button) => { button.hidden = state.recent.length === 0; });
 }
 
 
@@ -2538,6 +2548,7 @@ function bindEvents() {
   $('btn-up').addEventListener('click', goUp);
   $('btn-home').addEventListener('click', () => navigate(''));
   $('btn-refresh').addEventListener('click', refresh);
+  document.querySelectorAll('[data-clear-recent]').forEach((button) => button.addEventListener('click', clearRecent));
   $('btn-settings').addEventListener('click', openSettings);
   document.querySelectorAll('[data-view]').forEach((button) => {
     button.addEventListener('click', () => setView(button.dataset.view));

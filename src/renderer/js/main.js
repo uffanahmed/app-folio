@@ -41,7 +41,12 @@ const bindToolbar = () => {
   el.refresh.addEventListener('click', refresh);
   el.hidden.addEventListener('click', toggleHidden);
   el.remoteButton.addEventListener('click', () => api.openRemoteAccess());
-  const showRemoteState = (status) => el.remoteButton.classList.toggle('remote-live', Boolean(status?.enabled));
+  const showRemoteState = (status) => {
+    el.remoteButton.classList.toggle('remote-live', Boolean(status?.enabled));
+    const connected = (status?.devices ?? []).filter((device) => device.sessions > 0).length;
+    if (connected > 0) el.remoteButton.dataset.count = String(connected);
+    else delete el.remoteButton.dataset.count;
+  };
   api.onRemoteChanged(showRemoteState);
   api.remoteStatus().then(showRemoteState);
   el.copyButton.addEventListener('click', () => runAction('copy'));

@@ -6,7 +6,14 @@ const path = require('node:path');
 const { hashPassword, verifyPassword, isValidPassword } = require('../src/remote/credentials');
 const { isPathAllowed } = require('../src/remote/access-rules');
 const { parseRange } = require('../src/remote/browse');
-const { createRemoteStore } = require('../src/remote/remote-store');
+const { createRemoteStore, normalizeBlockedIps } = require('../src/remote/remote-store');
+
+test('blocked IPs are trimmed, deduplicated, and reject junk', () => {
+  assert.deepEqual(
+    normalizeBlockedIps([' 192.168.1.20 ', '192.168.1.20', '::1', 'not an ip!', '', 42]),
+    ['192.168.1.20', '::1']
+  );
+});
 
 test('credentials verify only the original password', () => {
   const stored = hashPassword('correct-horse');

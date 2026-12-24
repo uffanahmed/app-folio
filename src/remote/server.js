@@ -42,6 +42,27 @@ class HttpError extends Error {
   }
 }
 
+// Short label such as "Safari on iPhone" for the connected devices list.
+function describeClient(userAgent = '') {
+  const system = /iPhone/.test(userAgent) ? 'iPhone'
+    : /iPad/.test(userAgent) ? 'iPad'
+      : /Android/.test(userAgent) ? 'Android'
+        : /Windows/.test(userAgent) ? 'Windows'
+          : /Macintosh|Mac OS X/.test(userAgent) ? 'Mac'
+            : /Linux/.test(userAgent) ? 'Linux'
+              : 'Unknown device';
+  // Edge and Chrome both contain "Safari", so the more specific names are checked first.
+  const browser = /Edg\//.test(userAgent) ? 'Edge'
+    : /Firefox\//.test(userAgent) ? 'Firefox'
+      : /Chrome\//.test(userAgent) ? 'Chrome'
+        : /Safari\//.test(userAgent) ? 'Safari'
+          : 'Browser';
+  return `${browser} on ${system}`;
+}
+
+// Node reports IPv4 clients on a dual-stack socket as "::ffff:192.168.1.5"; strip the prefix so it matches the blocklist.
+const normalizeIp = (address) => (address ?? 'unknown').replace(/^::ffff:/, '');
+
 // deps:
 //   webDir          folder with the browser UI (index.html, app.js, app.css)
 //   thumbnails      { thumbnailFor(filePath) } from thumbnails.js
@@ -52,8 +73,11 @@ class HttpError extends Error {
 //   trash           { list, find, add, restore, purge } from folio-trash.js
 //   getShares       () => share link records (see normalizeShares)
 //   setShares       (list) => normalized list
+//   getBlockedIps   () => string[] of blocked client addresses
+//   setBlockedIps   (list) => normalized list
+//   onDevicesChanged () => void, called when sessions or blocks change
 function createRemoteServer(deps) {
-  const sessions = new Map(); // token -> expiresAt
+  const sessions = new Map(); // token -> { expiresAt, ip, userAgent, lastSeen }
   const failures = new Map(); // ip -> { count, lockedUntil }
   const undoStack = []; // in memory only: { type: 'move', from, to } or { type: 'copy', to }
   let server = null;
@@ -68,13 +92,16 @@ function createRemoteServer(deps) {
   const sessionFromRequest = (req) => {
     const match = new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([A-Za-z0-9_-]+)`).exec(req.headers.cookie ?? '');
     if (!match) return null;
-    const expiresAt = sessions.get(match[1]);
-    if (!expiresAt || expiresAt < Date.now()) {
+    const session = sessions.get(match[1]);
+    if (!session || session.expiresAt < Date.now()) {
       sessions.delete(match[1]);
       return null;
     }
+    session.lastSeen = Date.now();
     return match[1];
   };
+
+  const isBlocked = (ip) => deps.getBlockedIps().includes(ip);
 
   const readJson = (req, limit = MAX_BODY_BYTES) =>
     new Promise((resolve, reject) => {
@@ -467,7 +494,7 @@ function createRemoteServer(deps) {
     zip.stdout.pipe(res);
   }
 
-  const clientIp = (req) => req.socket.remoteAddress ?? 'unknown';
+  const clientIp = (req) => normalizeIp(req.socket.remoteAddress);
 
   async function handleLogin(req, res) {
     const ip = clientIp(req);
@@ -482,10 +509,17 @@ function createRemoteServer(deps) {
     }
     failures.delete(ip);
     const token = crypto.randomBytes(32).toString('base64url');
-    sessions.set(token, Date.now() + SESSION_TTL_MS);
+    const now = Date.now();
+    sessions.set(token, {
+      expiresAt: now + SESSION_TTL_MS,
+      ip,
+      userAgent: String(req.headers['user-agent'] ?? '').slice(0, 300),
+      lastSeen: now,
+    });
     sendJson(res, 200, { ok: true }, {
       'Set-Cookie': `${SESSION_COOKIE}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL_MS / 1000}`,
     });
+    deps.onDevicesChanged?.();
   }
 
   async function handleApi(req, res, url) {
@@ -496,6 +530,7 @@ function createRemoteServer(deps) {
     if (url.pathname === '/api/logout' && req.method === 'POST') {
       const token = sessionFromRequest(req);
       if (token) sessions.delete(token);
+      deps.onDevicesChanged?.();
       return sendJson(res, 200, { ok: true }, { 'Set-Cookie': `${SESSION_COOKIE}=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0` });
     }
 
@@ -551,6 +586,9 @@ function createRemoteServer(deps) {
       return sendJson(res, 200, { recent });
     }
     if (url.pathname === '/api/recent') return sendJson(res, 200, { recent: deps.getRecent() });
+    if (req.method === 'POST' && url.pathname === '/api/recent/clear') {
+      return sendJson(res, 200, { recent: deps.clearRecent() });
+    }
     if (url.pathname === '/api/roots') {
       const scope = deps.getScope();
       const roots = scope.fullDisk
@@ -699,6 +737,7 @@ function createRemoteServer(deps) {
   async function handleRequest(req, res) {
     const url = new URL(req.url, 'https://folio.local');
     try {
+      if (isBlocked(clientIp(req))) throw new HttpError(403, 'This device has been blocked. Ask the Mac owner to unblock it.');
       if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
       if (url.pathname.startsWith('/s/')) return await handleShareRequest(req, res, url);
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Method not allowed');
@@ -757,6 +796,44 @@ function createRemoteServer(deps) {
     isRunning: () => Boolean(server),
     info: () => info,
     activeSessions: () => sessions.size,
+    // One entry per device (IP). Blocked devices stay listed even when they have no open session.
+    devices() {
+      const byIp = new Map();
+      for (const session of sessions.values()) {
+        const entry = byIp.get(session.ip) ?? { ip: session.ip, sessions: 0, lastSeen: 0, userAgent: '' };
+        entry.sessions += 1;
+        if (session.lastSeen >= entry.lastSeen) {
+          entry.lastSeen = session.lastSeen;
+          entry.userAgent = session.userAgent;
+        }
+        byIp.set(session.ip, entry);
+      }
+      const blocked = new Set(deps.getBlockedIps());
+      for (const ip of blocked) {
+        if (!byIp.has(ip)) byIp.set(ip, { ip, sessions: 0, lastSeen: 0, userAgent: '' });
+      }
+      return [...byIp.values()]
+        .map((entry) => ({
+          ip: entry.ip,
+          label: entry.userAgent ? describeClient(entry.userAgent) : 'Unknown device',
+          sessions: entry.sessions,
+          lastSeen: entry.lastSeen || null,
+          blocked: blocked.has(entry.ip),
+        }))
+        .sort((a, b) => Number(b.sessions > 0) - Number(a.sessions > 0) || (b.lastSeen ?? 0) - (a.lastSeen ?? 0));
+    },
+    blockIp(ip) {
+      const blocked = deps.getBlockedIps();
+      if (!blocked.includes(ip)) deps.setBlockedIps([...blocked, ip]);
+      for (const [token, session] of sessions) {
+        if (session.ip === ip) sessions.delete(token);
+      }
+      deps.onDevicesChanged?.();
+    },
+    unblockIp(ip) {
+      deps.setBlockedIps(deps.getBlockedIps().filter((entry) => entry !== ip));
+      deps.onDevicesChanged?.();
+    },
   };
 }
 

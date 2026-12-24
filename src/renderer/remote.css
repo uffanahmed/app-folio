@@ -361,6 +361,33 @@
   font-size: 12px;
 }
 
+.device-item .device-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.device-item .device-info strong,
+.device-item .device-info small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.device-item .device-info small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.device-item.blocked .device-info strong {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.device-action {
+  flex-shrink: 0;
+}
+
 .icon-btn {
   display: grid;
   place-items: center;

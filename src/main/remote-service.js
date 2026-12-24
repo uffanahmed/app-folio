@@ -2,7 +2,7 @@ const fsp = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
-const { createRemoteStore, normalizeBookmarks, normalizeRecent, normalizeSettings, normalizeShares, normalizeTabs } = require('../remote/remote-store');
+const { createRemoteStore, normalizeBlockedIps, normalizeBookmarks, normalizeRecent, normalizeSettings, normalizeShares, normalizeTabs } = require('../remote/remote-store');
 const { createRemoteServer } = require('../remote/server');
 const { createFolioTrash } = require('../remote/folio-trash');
 const { createThumbnailService } = require('../remote/thumbnails');
@@ -86,6 +86,17 @@ function createRemoteService({ userDataDir, windows }) {
       store.update({ recent });
       return recent;
     },
+    clearRecent: () => {
+      store.update({ recent: [] });
+      return [];
+    },
+    getBlockedIps: () => store.get().blockedIps,
+    setBlockedIps: (list) => {
+      const blockedIps = normalizeBlockedIps(list);
+      store.update({ blockedIps });
+      return blockedIps;
+    },
+    onDevicesChanged: () => notify(),
   });
 
   // Once a password is saved it stays locked. Changing it needs a Mac admin unlock that lasts a few minutes.
@@ -104,6 +115,7 @@ function createRemoteService({ userDataDir, windows }) {
       urls: info?.urls ?? [],
       scope: config.scope,
       activeSessions: server.activeSessions(),
+      devices: server.devices(),
     };
   };
 
@@ -111,6 +123,18 @@ function createRemoteService({ userDataDir, windows }) {
 
   return {
     status,
+
+    async blockDevice(ip) {
+      const [clean] = normalizeBlockedIps([ip]);
+      if (!clean) throw new Error('Unknown device address.');
+      server.blockIp(clean);
+      return status();
+    },
+
+    unblockDevice(ip) {
+      server.unblockIp(ip);
+      return status();
+    },
 
     async unlockCredentials() {
       if (!status().configured) return status();

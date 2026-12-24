@@ -86,6 +86,8 @@ contextBridge.exposeInMainWorld('folio', {
   enableRemoteAccess: () => ipcRenderer.invoke('remote:enable'),
   disableRemoteAccess: () => ipcRenderer.invoke('remote:disable'),
   updateRemoteScope: (scope) => ipcRenderer.invoke('remote:update-scope', scope),
+  blockRemoteDevice: (ip) => ipcRenderer.invoke('remote:block-device', ip),
+  unblockRemoteDevice: (ip) => ipcRenderer.invoke('remote:unblock-device', ip),
   pickRemoteFolder: () => ipcRenderer.invoke('dialog:pickFolder'),
   onRemoteChanged: (callback) => subscribe('remote:changed', callback),
   getSettings: () => ipcRenderer.invoke('settings:get'),
