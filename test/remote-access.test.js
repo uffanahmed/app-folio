@@ -70,6 +70,20 @@ test('bookmarks keep only unique absolute paths with a readable name', () => {
   ]);
 });
 
+test('directory listing hides dotfiles unless hidden files are requested', async () => {
+  const { listDirectory } = require('../src/remote/browse');
+  const root = fs.mkdtempSync(path.join(process.env.TMPDIR ?? os.tmpdir(), 'folio-list-'));
+  try {
+    fs.writeFileSync(path.join(root, 'visible.txt'), 'a');
+    fs.writeFileSync(path.join(root, '.secret'), 'b');
+    const names = (entries) => entries.map((entry) => entry.name).sort();
+    assert.deepEqual(names(await listDirectory(root)), ['visible.txt']);
+    assert.deepEqual(names(await listDirectory(root, { showHidden: true })), ['.secret', 'visible.txt']);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('relative upload names reject traversal, absolute and empty segments', () => {
   const { splitRelativeName } = require('../src/remote/files');
   assert.deepEqual(splitRelativeName('photos/2024/a.jpg'), ['photos', '2024', 'a.jpg']);

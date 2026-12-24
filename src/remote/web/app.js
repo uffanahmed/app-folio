@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 const enc = encodeURIComponent;
 
 const VIEW_KEY = 'folio.remote.view';
+const HIDDEN_KEY = 'folio.remote.showHidden';
 const THUMB_KINDS = new Set(['image', 'video', 'pdf']);
 const KIND_LABEL = { folder: 'Folder', image: 'Image', video: 'Video', audio: 'Audio', pdf: 'PDF', text: 'Text', file: 'Document' };
 const TEXT_PREVIEW_BYTES = 262144;
@@ -38,6 +39,9 @@ const ICON_PATHS = {
   trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13'],
   info: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M12 11v6', 'M12 7.5h.01'],
   bookmark: ['M6 3h12v18l-6-4-6 4z'],
+  eye: ['M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z', 'M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z'],
+  edit: ['M4 20h4L19 9l-4-4L4 16z', 'M13.5 6.5l4 4'],
+  duplicate: ['M8 8h12v12H8z', 'M16 8V4H4v12h4'],
 };
 
 const state = {
@@ -55,6 +59,7 @@ const state = {
   navToken: 0,
   listings: new Map(),
   selected: new Set(),
+  showHidden: localStorage.getItem(HIDDEN_KEY) === '1',
   known: new Map(),
   clipboard: null,
 };
@@ -226,7 +231,7 @@ async function load(target, focusName = null) {
   try {
     const [rootsBody, listBody] = await Promise.all([
       api('/api/roots'),
-      target === '' ? null : api(`/api/list?path=${enc(target)}`),
+      target === '' ? null : api(listUrl(target)),
     ]);
     if (token !== state.navToken) return;
     state.roots = rootsBody.roots;
@@ -272,6 +277,23 @@ function goUp() {
 
 function refresh() {
   load(state.path, visible()[state.focus]?.name ?? null);
+}
+
+function listUrl(dir) {
+  return `/api/list?path=${enc(dir)}&hidden=${state.showHidden ? 1 : 0}`;
+}
+
+function toggleHidden() {
+  state.showHidden = !state.showHidden;
+  localStorage.setItem(HIDDEN_KEY, state.showHidden ? '1' : '0');
+  syncHiddenButton();
+  refresh();
+}
+
+function syncHiddenButton() {
+  const button = $('btn-hidden');
+  button.classList.toggle('is-on', state.showHidden);
+  button.setAttribute('aria-pressed', String(state.showHidden));
 }
 
 function select(index) {
@@ -494,7 +516,7 @@ async function renderColumns() {
 
 async function listing(dir) {
   if (!state.listings.has(dir)) {
-    state.listings.set(dir, api(`/api/list?path=${enc(dir)}`).then((body) => {
+    state.listings.set(dir, api(listUrl(dir)).then((body) => {
       remember(body.entries);
       return body.entries;
     }));
@@ -655,6 +677,7 @@ function onKeyDown(event) {
   else if (mod && key === 'x') handled = clipboardKey('cut');
   else if (mod && key === 'v') paste();
   else if (mod && key === 'a') selectAll();
+  else if (mod && key === 'd') duplicatePaths(selectedPaths());
   else if ((mod && key === 'Backspace') || key === 'Delete') trashPaths(selectedPaths());
   else if (key === 'Backspace') goUp();
   else if (key === 'Enter') activateFocused();
@@ -666,6 +689,11 @@ function onKeyDown(event) {
   else if (key === 'Home') select(0);
   else if (key === 'End') select(visible().length - 1);
   else if (key === 'r' || key === 'R') refresh();
+  else if (key === 'F2') {
+    const single = selectedEntries();
+    if (single.length === 1) renameEntry(single[0]);
+    else handled = false;
+  }
   else handled = false;
   if (handled) event.preventDefault();
 }
@@ -861,6 +889,36 @@ async function startUpload(items, dir) {
 }
 
 /* ---------- bookmarks ---------- */
+
+// Selects the name without its extension so typing replaces only the base name.
+async function renameEntry(entry) {
+  const dot = entry.isDirectory ? -1 : entry.name.lastIndexOf('.');
+  const input = h('input', { type: 'text', class: 'dialog-input', value: entry.name, 'aria-label': 'New name', autocomplete: 'off', maxlength: '255' });
+  const confirmed = openDialog({ title: 'Rename', body: input, okLabel: 'Rename' });
+  input.focus();
+  input.setSelectionRange(0, dot > 0 ? dot : input.value.length);
+  if (!(await confirmed)) return;
+  const name = input.value.trim();
+  if (!name || name === entry.name) return;
+  try {
+    await post('/api/rename', { path: entry.path, name });
+    toast(`Renamed to “${name}”`);
+    load(state.path, name);
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+async function duplicatePaths(paths) {
+  if (!paths.length) return;
+  try {
+    await post('/api/duplicate', { paths });
+    toast(paths.length > 1 ? `Duplicated ${paths.length} items` : 'Duplicated');
+    refresh();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
 
 async function createFolder() {
   if (!state.path) return;
@@ -1219,8 +1277,10 @@ function onContextMenu(event) {
   items.push({ label: 'Copy', icon: 'copy', run: () => clipboardKey('copy') });
   items.push({ label: 'Cut', icon: 'cut', run: () => clipboardKey('cut') });
   items.push({ label: 'Paste', icon: 'paste', disabled: !state.clipboard || !folderTarget, run: () => paste(folderTarget) });
+  items.push({ label: entries.length > 1 ? `Duplicate ${entries.length} items` : 'Duplicate', icon: 'duplicate', run: () => duplicatePaths(selectedPaths()) });
   if (single) {
     items.push({ separator: true });
+    items.push({ label: 'Rename', icon: 'edit', run: () => renameEntry(single) });
     items.push({ label: 'Info', icon: 'info', run: () => showInfo(single) });
   }
   const folders = entries.filter((entry) => entry.isDirectory);
@@ -1272,6 +1332,7 @@ function setIcons() {
   const named = {
     'btn-upload': 'upload',
     'btn-newfolder': 'newFolder',
+    'btn-hidden': 'eye',
     'btn-back': 'back',
     'btn-forward': 'forward',
     'btn-up': 'up',
@@ -1298,6 +1359,8 @@ function bindEvents() {
     ]);
   });
   $('btn-newfolder').addEventListener('click', createFolder);
+  $('btn-hidden').addEventListener('click', toggleHidden);
+  syncHiddenButton();
   $('btn-bookmarks').addEventListener('click', () => toggleBookmarks());
   $('bm-panel').addEventListener('click', (event) => {
     if (event.target.closest?.('.bookmark-open')) toggleBookmarks(false);

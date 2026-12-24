@@ -123,6 +123,7 @@ button, input { font: inherit; color: inherit; }
 .icon-btn:active:not(:disabled) { transform: scale(0.94); }
 .icon-btn:disabled { opacity: 0.35; cursor: default; }
 .icon-btn[aria-selected='true'] { background: var(--accent-soft); color: var(--accent); }
+.icon-btn.is-on { background: var(--accent-soft); color: var(--accent); }
 .icon-btn svg, .ico svg {
   width: 18px;
   height: 18px;

@@ -23,12 +23,12 @@ const extensionOf = (name) => path.extname(name).slice(1).toLowerCase();
 const kindOf = (name, isDirectory) => (isDirectory ? 'folder' : KIND_BY_EXTENSION[extensionOf(name)] ?? 'file');
 const mimeOf = (name) => MIME_BY_EXTENSION[extensionOf(name)] ?? 'application/octet-stream';
 
-// Lists visible entries of a directory the caller has already authorized. Hidden dotfiles stay out of the remote view.
-async function listDirectory(dirPath) {
+// Lists entries of a directory the caller has already authorized. Hidden dotfiles stay out unless the caller opts in.
+async function listDirectory(dirPath, { showHidden = false } = {}) {
   const dirents = await fs.readdir(dirPath, { withFileTypes: true });
   const entries = await Promise.all(
     dirents
-      .filter((dirent) => !dirent.name.startsWith('.'))
+      .filter((dirent) => showHidden || !dirent.name.startsWith('.'))
       .map(async (dirent) => {
         const full = path.join(dirPath, dirent.name);
         const stats = await fs.stat(full).catch(() => null);

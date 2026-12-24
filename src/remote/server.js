@@ -223,6 +223,34 @@ function createRemoteServer(deps) {
     sendJson(res, 200, { ok: true, name });
   }
 
+  async function handleRename(req, res) {
+    const body = await readJson(req);
+    const source = await resolveEntry(body.path);
+    if (isShareRoot(source, deps.getScope())) throw new HttpError(400, 'Shared folders cannot be renamed');
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    if (!name || name === '.' || name === '..' || /[\\/\0]/.test(name)) throw new HttpError(400, 'Invalid name');
+    const target = path.join(path.dirname(source), name);
+    if (target !== source && (await fsp.lstat(target).then(() => true, () => false))) {
+      throw new HttpError(409, 'A file or folder with this name already exists');
+    }
+    await fsp.rename(source, target);
+    sendJson(res, 200, { ok: true, name });
+  }
+
+  // Copies each item beside the original. transferEntry picks "name (2).ext" when the name is taken.
+  async function handleDuplicate(req, res) {
+    const body = await readJson(req, MAX_ACTION_BYTES);
+    const scope = deps.getScope();
+    const sources = [];
+    for (const raw of requireList(body.paths)) {
+      const source = await resolveEntry(raw);
+      if (isShareRoot(source, scope)) throw new HttpError(400, 'Shared folders cannot be duplicated');
+      sources.push(source);
+    }
+    for (const source of sources) await transferEntry('copy', source, path.dirname(source));
+    sendJson(res, 200, { ok: true, count: sources.length });
+  }
+
   async function handleTrash(req, res) {
     const body = await readJson(req, MAX_ACTION_BYTES);
     const rawPaths = requireList(body.paths);
@@ -291,6 +319,8 @@ function createRemoteServer(deps) {
     if (req.method === 'POST' && url.pathname === '/api/transfer') return handleTransfer(req, res);
     if (req.method === 'POST' && url.pathname === '/api/trash') return handleTrash(req, res);
     if (req.method === 'POST' && url.pathname === '/api/mkdir') return handleMkdir(req, res);
+    if (req.method === 'POST' && url.pathname === '/api/rename') return handleRename(req, res);
+    if (req.method === 'POST' && url.pathname === '/api/duplicate') return handleDuplicate(req, res);
     if (req.method === 'POST' && url.pathname === '/api/bookmarks') {
       const body = await readJson(req, MAX_ACTION_BYTES);
       if (!Array.isArray(body.bookmarks)) throw new HttpError(400, 'Bookmarks must be a list');
@@ -317,7 +347,8 @@ function createRemoteServer(deps) {
       const dir = await authorizedPath(url.searchParams.get('path'));
       const stats = await fsp.stat(dir);
       if (!stats.isDirectory()) throw new HttpError(400, 'Not a folder');
-      return sendJson(res, 200, { path: dir, entries: await listDirectory(dir) });
+      const showHidden = url.searchParams.get('hidden') === '1';
+      return sendJson(res, 200, { path: dir, entries: await listDirectory(dir, { showHidden }) });
     }
     if (url.pathname === '/api/file') {
       const file = await authorizedPath(url.searchParams.get('path'));
