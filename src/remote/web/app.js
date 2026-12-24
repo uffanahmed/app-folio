@@ -741,6 +741,7 @@ function listNode(items) {
     sortHead('size', 'Size'),
     sortHead('kind', 'Kind'));
   const rows = withGroupHeads(items, (entry, index) => h('div', {
+    class: 'row',
     'data-index': index,
     ...entryAttrs(entry),
     onclick: (event) => pick(index, event),
@@ -755,6 +756,7 @@ function listNode(items) {
 
 function gridNode(items, thumbs) {
   const tiles = withGroupHeads(items, (entry, index) => h('div', {
+    class: 'tile',
     'data-index': index,
     ...entryAttrs(entry),
     title: entry.name,
