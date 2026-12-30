@@ -34,7 +34,7 @@ const render = (items) => {
       const note = document.createElement('small');
       note.className = 'metadata-note';
       note.textContent = form.elements.destinationMode.value !== 'rename'
-        ? `Destination: ${item.destination}` : 'Permissions or timestamps will also change';
+        ? `Destination: ${item.destination}` : 'Attributes or timestamps will also change';
       after.append(note);
     }
     if (item.error) {
@@ -98,7 +98,7 @@ apply.addEventListener('click', async () => {
   generation += 1;
   clearTimeout(pending);
   apply.disabled = true;
-  form.querySelectorAll('input, select, button').forEach((input) => { input.disabled = true; });
+  form.querySelectorAll('input, select, textarea, button').forEach((input) => { input.disabled = true; });
   document.getElementById('cancel').disabled = true;
   progress.hidden = false;
   message('Preparing changes…');
@@ -111,7 +111,7 @@ apply.addEventListener('click', async () => {
   } catch (error) {
     message(`Could not apply changes: ${error.message}`, true);
     running = false;
-    form.querySelectorAll('input, select, button').forEach((input) => { input.disabled = false; });
+    form.querySelectorAll('input, select, textarea, button').forEach((input) => { input.disabled = false; });
   } finally {
     document.getElementById('cancel').disabled = false;
   }

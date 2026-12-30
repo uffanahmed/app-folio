@@ -16,6 +16,9 @@
   "keywords": [],
   "author": "",
   "license": "PolyForm-Noncommercial-1.0.0",
+  "dependencies": {
+    "quickjs-emscripten": "^0.32.0"
+  },
   "bugs": {
     "url": "https://github.com/uffanahmed/app-folio/issues"
   },

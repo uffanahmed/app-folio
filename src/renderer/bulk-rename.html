@@ -116,13 +116,20 @@
           <div class="fields"><label>From<input name="translateFrom" placeholder="e.g. _-"></label><label>To<input name="translateTo" placeholder="e.g. -_"></label></div>
         </section>
         <section class="card">
-          <div class="card-head"><span class="badge">11</span><div><h3>Permissions &amp; timestamps</h3><p>Optional. Symbolic links are not supported for these changes.</p></div></div>
+          <div class="card-head"><span class="badge">JS</span><div><h3>JavaScript rename</h3><p>Optional final rule. Return the complete filename using name, entry and zero-based index. Runs without file or network access.</p></div></div>
+          <div class="fields"><label>Function body<textarea name="javascript" rows="3" maxlength="10000" placeholder="return name.toUpperCase();"></textarea></label></div>
+        </section>
+        <section class="card">
+          <div class="card-head"><span class="badge">11</span><div><h3>Attributes &amp; timestamps</h3><p>Creation date and Finder visibility require macOS; creation date requires Apple developer tools. Symbolic links are excluded.</p></div></div>
           <div class="fields"><label>Unix permissions (octal)<input name="permissions" placeholder="e.g. 644 or 0755"></label>
+            <label>Finder visibility<select name="finderHidden"><option value="keep">Keep unchanged</option><option value="hidden">Hidden</option><option value="visible">Visible</option></select></label>
+            <label>Finder lock<select name="finderLocked"><option value="keep">Keep unchanged</option><option value="locked">Locked</option><option value="unlocked">Unlocked</option></select></label>
+            <label>Creation date<input type="datetime-local" name="timestampCreated"></label>
             <label>Access date<input type="datetime-local" name="timestampAccessed"></label>
             <label>Modified date<input type="datetime-local" name="timestampModified"></label></div>
         </section>
         <section class="card">
-          <div class="card-head"><span class="badge">12</span><div><h3>Copy or move to folder</h3><p>Regular files only. Uncheck Folders in filters first; existing files are never replaced.</p></div></div>
+          <div class="card-head"><span class="badge">12</span><div><h3>Copy or move to folder</h3><p>Files and whole folders. Folder moves require the same volume; exclude descendants when their parent is selected.</p></div></div>
           <div class="fields"><label>Operation<select name="destinationMode"><option value="rename">Rename in place</option><option value="copy">Copy to folder</option><option value="move">Move to folder</option></select></label>
             <label>Destination folder<input name="destinationPath" placeholder="Absolute folder path"></label>
             <button type="button" id="destination-pick">Choose folder…</button></div>

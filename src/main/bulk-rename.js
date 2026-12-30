@@ -1,5 +1,10 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { execFile } = require('node:child_process');
+const { promisify } = require('node:util');
+const { applyRenameScript } = require('./bulk-rename-script');
+
+const execFileAsync = promisify(execFile);
 
 const fold = (name) => name.normalize('NFC').toLocaleLowerCase();
 const validName = (name) => name && name !== '.' && name !== '..' && !name.includes('/') && !name.includes('\0');
@@ -164,12 +169,55 @@ function metadataChanges(rules) {
     if (!Number.isFinite(date.getTime())) throw new Error(`${label} is invalid.`);
     return date.getTime();
   };
+  const hidden = rules.finderHidden || 'keep';
+  if (!['keep', 'hidden', 'visible'].includes(hidden)) throw new Error('Invalid Finder hidden attribute.');
+  const locked = rules.finderLocked || 'keep';
+  if (!['keep', 'locked', 'unlocked'].includes(locked)) throw new Error('Invalid Finder locked attribute.');
+  const createdMs = readDate(rules.timestampCreated, 'Creation date');
+  if (process.platform !== 'darwin' && (createdMs !== null || hidden !== 'keep' || locked !== 'keep')) {
+    throw new Error('Creation dates and Finder attributes are only supported on macOS.');
+  }
   return {
     permissions: permissions ? parseInt(permissions, 8) : null,
     accessedMs: readDate(rules.timestampAccessed, 'Access date'),
     modifiedMs: readDate(rules.timestampModified, 'Modified date'),
+    createdMs,
+    hidden: hidden === 'keep' ? null : hidden,
+    locked: locked === 'keep' ? null : locked,
   };
 }
+
+async function applyNativeMetadata(target, metadata) {
+  if (metadata.createdMs !== null) {
+    const date = new Date(metadata.createdMs);
+    const pad = (part) => String(part).padStart(2, '0');
+    const formatted = `${pad(date.getMonth() + 1)}/${pad(date.getDate())}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    try {
+      await execFileAsync('/usr/bin/SetFile', ['-d', formatted, target]);
+    } catch (error) {
+      throw new Error(`Could not set creation date (SetFile requires Apple developer tools): ${error.message}`);
+    }
+  }
+  if (metadata.hidden !== null) {
+    try {
+      await execFileAsync('/usr/bin/chflags', [metadata.hidden === 'hidden' ? 'hidden' : 'nohidden', target]);
+    } catch (error) {
+      throw new Error(`Could not change Finder hidden attribute: ${error.message}`);
+    }
+  }
+  if (metadata.locked !== null) {
+    try {
+      await execFileAsync('/usr/bin/chflags', [metadata.locked === 'locked' ? 'uchg' : 'nouchg', target]);
+    } catch (error) {
+      throw new Error(`Could not change Finder locked attribute: ${error.message}`);
+    }
+  }
+}
+
+const isInside = (parent, child) => {
+  const relative = path.relative(parent, child);
+  return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative));
+};
 
 async function expandEntries(entries, rules) {
   if (!rules.filterSubfolders) return entries;
@@ -200,15 +248,17 @@ async function expandEntries(entries, rules) {
   return found;
 }
 
-async function preview(entries, rules) {
+async function preview(entries, rules, reviewedRows = null) {
   const metadata = metadataChanges(rules);
   const hasMetadata = Object.values(metadata).some((value) => value !== null);
   const transferMode = rules.destinationMode === 'copy' || rules.destinationMode === 'move' ? rules.destinationMode : null;
   const destination = transferMode ? String(rules.destinationPath ?? '').trim() : '';
+  let realDestination;
   if (transferMode) {
     if (!path.isAbsolute(destination)) throw new Error('Choose an absolute destination folder.');
     const stat = await fs.stat(destination);
     if (!stat.isDirectory()) throw new Error('The destination is not a folder.');
+    realDestination = await fs.realpath(destination);
   }
   const mask = String(rules.filterMask ?? '').trim();
   const pattern = mask ? new RegExp(
@@ -221,7 +271,7 @@ async function preview(entries, rules) {
     && matchesLength(entry.name.length, rules.filterNameMin, rules.filterNameMax)
     && matchesLength(entry.path.length, rules.filterPathMin, rules.filterPathMax));
   const perFolder = new Map();
-  const rows = filtered.map((entry, index) => {
+  const items = filtered.map((entry, index) => {
     let sequence = index;
     if (rules.numberPerFolder) {
       const folder = path.dirname(entry.path);
@@ -230,15 +280,36 @@ async function preview(entries, rules) {
     }
     const cycle = number(rules.numberCycle);
     if (cycle) sequence %= cycle;
-    const after = renameName(entry, rules, sequence);
+    return { entry, after: renameName(entry, rules, sequence) };
+  });
+  let names = items.map((item) => item.after);
+  if (rules.javascript?.trim()) {
+    if (reviewedRows) {
+      if (reviewedRows.length !== items.length || reviewedRows.some((row, i) => row.path !== items[i].entry.path || typeof row.after !== 'string')) {
+        throw new Error('The preview no longer matches the selected items.');
+      }
+      names = reviewedRows.map((row) => row.after);
+    } else {
+      names = await applyRenameScript(rules.javascript, items);
+    }
+  }
+  const rows = items.map(({ entry }, index) => {
+    const after = names[index];
     const error = !validName(after) ? 'Enter a valid filename.'
-      : transferMode && (entry.isDirectory || entry.isSymlink) ? 'Copy or move supports regular files only; exclude folders and symbolic links.'
+      : transferMode && entry.isSymlink ? 'Copy or move of symbolic links is not supported.'
         : hasMetadata && entry.isSymlink ? 'Metadata changes for symbolic links are not supported.' : '';
     return { ...entry, after, destination: transferMode ? destination : path.dirname(entry.path),
       needsUpdate: hasMetadata || Boolean(transferMode), error };
   });
   const targets = new Map();
   for (const row of rows) {
+    if (transferMode && row.isDirectory && !row.error) {
+      const source = await fs.realpath(row.path);
+      if (isInside(source, realDestination)) row.error = 'The destination cannot be inside the source folder.';
+      else if (rows.some((other) => other !== row && isInside(row.path, other.path))) {
+        row.error = 'Exclude either this folder or its selected descendants when copying or moving.';
+      }
+    }
     const key = `${row.destination}\0${fold(row.after)}`;
     if (targets.has(key)) {
       row.error = 'Multiple items have the same destination.';
@@ -259,8 +330,8 @@ async function preview(entries, rules) {
   return rows;
 }
 
-async function run(entries, rules, onProgress = () => {}) {
-  const rows = await preview(entries, rules);
+async function run(entries, rules, onProgress = () => {}, reviewedRows = null) {
+  const rows = await preview(entries, rules, reviewedRows);
   if (rows.some((row) => row.error)) throw new Error('Resolve all filename conflicts before renaming.');
   const metadata = metadataChanges(rules);
   const transferMode = rules.destinationMode === 'copy' || rules.destinationMode === 'move' ? rules.destinationMode : null;
@@ -277,16 +348,42 @@ async function run(entries, rules, onProgress = () => {}) {
       if (current.dev !== row.dev || current.ino !== row.ino) throw new Error('The original item has changed.');
       if (row.needsUpdate && current.isSymbolicLink()) throw new Error('Metadata changes for symbolic links are not supported.');
       if (transferMode) {
-        if (!current.isFile()) throw new Error('Copy or move supports regular files only.');
-        await fs.copyFile(row.path, target, fs.constants.COPYFILE_EXCL);
-        renamed = true;
-        await fs.utimes(target, current.atime, current.mtime);
-        if (transferMode === 'move') {
-          const after = await fs.lstat(row.path);
-          if (after.dev !== current.dev || after.ino !== current.ino || after.size !== current.size || after.mtimeMs !== current.mtimeMs || after.ctimeMs !== current.ctimeMs) {
-            throw new Error('The source changed during copying; both files were kept.');
+        if (current.isDirectory()) {
+          const source = await fs.realpath(row.path);
+          const destination = await fs.realpath(row.destination);
+          if (isInside(source, destination)) throw new Error('The destination cannot be inside the source folder.');
+          if (transferMode === 'move' && current.dev !== (await fs.stat(destination)).dev) {
+            throw new Error('Moving folders across volumes is not supported; copy the folder instead.');
           }
-          await fs.unlink(row.path);
+          await fs.mkdir(target);
+          placeholder = await fs.lstat(target);
+          if (transferMode === 'move') {
+            await fs.rename(row.path, target);
+            placeholder = null;
+            renamed = true;
+          } else {
+            placeholder = null;
+            renamed = true;
+            for (const name of await fs.readdir(row.path)) {
+              await fs.cp(path.join(row.path, name), path.join(target, name), {
+                recursive: true, force: false, errorOnExist: true, preserveTimestamps: true, verbatimSymlinks: true,
+              });
+            }
+            await fs.chmod(target, current.mode & 0o7777);
+            await fs.utimes(target, current.atime, current.mtime);
+          }
+        } else {
+          if (!current.isFile()) throw new Error('Copy or move supports regular files and folders only.');
+          await fs.copyFile(row.path, target, fs.constants.COPYFILE_EXCL);
+          renamed = true;
+          await fs.utimes(target, current.atime, current.mtime);
+          if (transferMode === 'move') {
+            const after = await fs.lstat(row.path);
+            if (after.dev !== current.dev || after.ino !== current.ino || after.size !== current.size || after.mtimeMs !== current.mtimeMs || after.ctimeMs !== current.ctimeMs) {
+              throw new Error('The source changed during copying; both files were kept.');
+            }
+            await fs.unlink(row.path);
+          }
         }
       } else {
         let sameItem = false;
@@ -319,6 +416,7 @@ async function run(entries, rules, onProgress = () => {}) {
         const stat = await fs.stat(target);
         await fs.utimes(target, new Date(metadata.accessedMs ?? stat.atimeMs), new Date(metadata.modifiedMs ?? stat.mtimeMs));
       }
+      await applyNativeMetadata(target, metadata);
       count += 1;
     } catch (error) {
       errors.push({ path: row.path, message: `${renamed ? `An output exists at "${target}"; ` : ''}${error.message}` });

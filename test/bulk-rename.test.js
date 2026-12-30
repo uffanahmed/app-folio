@@ -201,6 +201,85 @@ test('copy and move rename regular files to a chosen folder without replacing fi
   assert.equal((await run([move], { ...rules, destinationMode: 'move' })).count, 1);
   await assert.rejects(fs.access(second), { code: 'ENOENT' });
   assert.equal(await fs.readFile(path.join(destination, 'new-Photo 02.JPG'), 'utf8'), 'second');
-  const [folder] = await loadEntries([path.join(root, 'Folder')]);
-  assert.match((await preview([folder], rules))[0].error, /regular files only/);
+});
+
+test('copies and moves whole folders, preserving nested contents and symlinks', async (t) => {
+  const root = await fixture(t);
+  const source = path.join(root, 'Folder');
+  const destination = path.join(root, 'destination');
+  await fs.mkdir(destination);
+  await fs.mkdir(path.join(source, 'nested'));
+  await fs.writeFile(path.join(source, 'nested', 'file.txt'), 'content');
+  await fs.symlink('nested/file.txt', path.join(source, 'link'));
+  const [entry] = await loadEntries([source]);
+  const rules = { destinationMode: 'copy', destinationPath: destination, prefix: 'new-' };
+  const copy = await run([entry], rules);
+  assert.equal(copy.count, 1, JSON.stringify(copy.errors));
+  const copied = path.join(destination, 'new-Folder');
+  assert.equal(await fs.readFile(path.join(copied, 'nested', 'file.txt'), 'utf8'), 'content');
+  assert.equal(await fs.readlink(path.join(copied, 'link')), 'nested/file.txt');
+  assert.equal(await fs.readFile(path.join(source, 'nested', 'file.txt'), 'utf8'), 'content');
+  assert.match((await preview([entry], rules))[0].error, /already exists/);
+  const move = await run([entry], { ...rules, destinationMode: 'move', prefix: 'moved-' });
+  assert.equal(move.count, 1, JSON.stringify(move.errors));
+  await assert.rejects(fs.lstat(source), { code: 'ENOENT' });
+  assert.equal(await fs.readFile(path.join(destination, 'moved-Folder', 'nested', 'file.txt'), 'utf8'), 'content');
+});
+
+test('rejects transferring folders into themselves or with selected descendants', async (t) => {
+  const root = await fixture(t);
+  const source = path.join(root, 'Folder');
+  const child = path.join(source, 'child');
+  await fs.writeFile(child, 'child');
+  const [folder] = await loadEntries([source]);
+  const nested = await expandEntries([folder], { filterSubfolders: true });
+  const rules = { destinationMode: 'copy', destinationPath: root, prefix: 'new-' };
+  assert.match((await preview(nested, rules))[0].error, /descendants/);
+  assert.match((await preview([folder], { ...rules, destinationPath: source }))[0].error, /inside/);
+});
+
+test('updates creation date and Finder hidden flag on macOS', { skip: process.platform !== 'darwin' }, async (t) => {
+  const { execFileSync } = require('node:child_process');
+  const root = await fixture(t);
+  const target = path.join(root, 'Photo 01.JPG');
+  const [entry] = await loadEntries([target]);
+  const rules = { timestampCreated: '2020-01-05T12:30', finderHidden: 'hidden' };
+  assert.equal((await preview([entry], rules))[0].needsUpdate, true);
+  const result = await run([entry], rules);
+  assert.equal(result.count, 1, JSON.stringify(result.errors));
+  assert.equal((await fs.stat(target)).birthtimeMs, new Date(rules.timestampCreated).getTime());
+  assert.match(execFileSync('/usr/bin/stat', ['-f', '%Sf', target], { encoding: 'utf8' }), /hidden/);
+  const visible = await run([entry], { finderHidden: 'visible' });
+  assert.equal(visible.count, 1, JSON.stringify(visible.errors));
+  assert.doesNotMatch(execFileSync('/usr/bin/stat', ['-f', '%Sf', target], { encoding: 'utf8' }), /hidden/);
+  try {
+    const locked = await run([entry], { finderLocked: 'locked' });
+    assert.equal(locked.count, 1, JSON.stringify(locked.errors));
+    assert.match(execFileSync('/usr/bin/stat', ['-f', '%Sf', target], { encoding: 'utf8' }), /uchg/);
+  } finally {
+    const unlocked = await run([entry], { finderLocked: 'unlocked' });
+    assert.equal(unlocked.count, 1, JSON.stringify(unlocked.errors));
+  }
+  assert.doesNotMatch(execFileSync('/usr/bin/stat', ['-f', '%Sf', target], { encoding: 'utf8' }), /uchg/);
+});
+
+test('JavaScript rules transform names in isolation and apply exactly the reviewed preview', async (t) => {
+  const root = await fixture(t);
+  const [entry] = await loadEntries([path.join(root, 'Photo 01.JPG')]);
+  const rules = { prefix: 'pre-', javascript: `
+    if (typeof process !== 'undefined' || typeof require !== 'undefined' || typeof fetch !== 'undefined') throw Error('Host access available');
+    return index + '-' + name.toLowerCase() + '-' + Math.random();
+  ` };
+  const rows = await preview([entry], rules);
+  assert.match(rows[0].after, /^0-pre-photo 01\.jpg-0\./);
+  const result = await run([entry], rules, () => {}, rows);
+  assert.equal(result.count, 1, JSON.stringify(result.errors));
+  assert.equal(await fs.readFile(path.join(root, rows[0].after), 'utf8'), 'first');
+});
+
+test('JavaScript rules reject invalid results and interrupt infinite loops', async (t) => {
+  const root = await fixture(t);
+  const entries = await loadEntries([path.join(root, 'Photo 01.JPG')]);
+  await assert.rejects(preview(entries, { javascript: 'return 123;' }), /return a filename string/);
+  await assert.rejects(preview(entries, { javascript: 'while (true) {}' }), /interrupted/i);
 });

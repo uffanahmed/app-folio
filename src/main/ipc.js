@@ -71,7 +71,7 @@ function registerFileIpc({ windows }) {
     const sequence = ++session.previewSequence;
     const entries = await bulkRename.expandEntries(session.entries, rules);
     const rows = await bulkRename.preview(entries, rules);
-    if (sequence === session.previewSequence) session.preview = { rules: JSON.stringify(rules), entries };
+    if (sequence === session.previewSequence) session.preview = { rules: JSON.stringify(rules), entries, rows };
     return rows;
   });
   ipcMain.handle('bulk-rename:run', async (event, rules) => {
@@ -82,7 +82,7 @@ function registerFileIpc({ windows }) {
     try {
       const result = await bulkRename.run(session.preview.entries, rules, (progress) => {
         if (!event.sender.isDestroyed()) event.sender.send('bulk-rename:progress', progress);
-      });
+      }, session.preview.rows);
       windows.broadcast('bulk-rename:changed');
       return result;
     } finally {
