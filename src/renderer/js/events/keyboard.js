@@ -64,7 +64,7 @@ const handleColumnArrow = async (key) => {
 // Menu accelerators handle Cmd+C/X/V/A/R/N and the rest. Shortcuts here come from the Keyboard settings.
 export const initKeyboard = () => {
   document.addEventListener('keydown', (e) => {
-    if (isTypingTarget(e.target)) return;
+    if (isTypingTarget(e.target) || e.target.closest?.('#split-pane, .workspace-dialog, .workspace-tools')) return;
     const mod = e.metaKey || e.ctrlKey;
 
     if (runShortcut(e)) {

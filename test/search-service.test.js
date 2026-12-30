@@ -70,6 +70,48 @@ test('extension filter limits results to matching files', async () => {
   assert.deepEqual(names, ['Report.pdf', 'photo.JPG', path.join('work', 'deep', 'nested', 'report-final.pdf')]);
 });
 
+test('a saved search restores its root and filters and finds files added since saving', async (t) => {
+  const { readSmartFolders, writeSmartFolders } = await import('../src/renderer/js/utils/smart-folders.js');
+  const root = makeTree();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const storage = {
+    getItem: () => storage.value ?? null,
+    setItem: (_key, value) => { storage.value = value; },
+  };
+  const folder = {
+    id: 'pdf-reports',
+    name: 'PDF reports',
+    root,
+    options: {
+      query: 'report',
+      mode: 'startsWith',
+      files: true,
+      folders: false,
+      deep: true,
+      caseSensitive: true,
+      hiddenFiles: false,
+      hiddenFolders: false,
+      extensions: ['pdf'],
+    },
+  };
+  writeSmartFolders([folder], storage);
+  fs.writeFileSync(path.join(root, 'work', 'deep', 'report-new.pdf'), 'new');
+  const [restored] = readSmartFolders(storage);
+  assert.deepEqual(restored, folder);
+  const { names } = await search(restored.root, restored.options);
+  assert.deepEqual(names, ['work/deep/nested/report-final.pdf', 'work/deep/report-new.pdf']);
+
+  writeSmartFolders([], storage);
+  assert.deepEqual(readSmartFolders(storage), []);
+  assert.ok(fs.existsSync(path.join(root, 'work', 'deep', 'report-new.pdf')));
+});
+
+test('an invalid saved search cannot replace an existing saved-search list', async () => {
+  const { writeSmartFolders } = await import('../src/renderer/js/utils/smart-folders.js');
+  const storage = { setItem: () => assert.fail('invalid search must not be written') };
+  assert.throws(() => writeSmartFolders([{ id: 'bad', name: 'Broken', root: 'relative' }], storage), /valid search filters/);
+});
+
 test('a cancelled search stops and reports it', async () => {
   const root = makeTree();
   const signal = { cancelled: true };

@@ -16,6 +16,22 @@ test('parentOf climbs one level and stops at root', async () => {
   assert.equal(parentOf('/'), '/');
 });
 
+test('right-pane tabs keep independent selections and discard forward history only on a new visit', async () => {
+  const { createPaneTab, panePath, recordPanePath } = await import('../src/renderer/js/utils/pane-history.js');
+  const first = createPaneTab('/first');
+  const second = createPaneTab('/second');
+  first.selected.add('/first/file.txt');
+  assert.equal(second.selected.size, 0);
+  recordPanePath(first, '/first/inside');
+  recordPanePath(first, '/first', 0);
+  recordPanePath(first, '/first');
+  assert.deepEqual(first.history, ['/first', '/first/inside']);
+  recordPanePath(first, '/first/new');
+  assert.deepEqual(first.history, ['/first', '/first/new']);
+  assert.equal(panePath(first), '/first/new');
+  assert.equal(panePath(second), '/second');
+});
+
 test('formatSize picks a readable unit', async () => {
   const { formatSize } = (await loadRenderer()).format;
   assert.equal(formatSize(0), '--');

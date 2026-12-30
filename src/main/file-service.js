@@ -138,7 +138,7 @@ function assertNotInside(source, destDir) {
 }
 
 // Runs one operation per source. Failures are collected so the rest still goes through.
-async function transfer(sources, destDir, mode) {
+async function transfer(sources, destDir, mode, onTransferred, exactTarget) {
   const errors = [];
   let count = 0;
 
@@ -147,16 +147,24 @@ async function transfer(sources, destDir, mode) {
       const stats = await fs.lstat(source);
       if (stats.isDirectory()) assertNotInside(source, destDir);
 
+      // Moving within the same folder is a no-op, not an error.
+      if (mode === 'move' && path.dirname(source) === destDir) continue;
+      const target = exactTarget ?? await resolveTarget(destDir, path.basename(source));
       if (mode === 'move') {
-        // Moving within the same folder is a no-op, not an error.
-        if (path.dirname(source) === destDir) continue;
-        const target = await resolveTarget(destDir, path.basename(source));
         await moveOne(source, target);
+      } else if (exactTarget) {
+        if (!stats.isFile()) throw new Error('The source is no longer a regular file. Compare the folders again.');
+        await fs.copyFile(source, target, fs.constants.COPYFILE_EXCL);
+        try {
+          await fs.utimes(target, stats.atime, stats.mtime);
+        } catch (error) {
+          errors.push({ path: source, message: `Copied, but could not preserve dates: ${error.message}` });
+        }
       } else {
-        const target = await resolveTarget(destDir, path.basename(source));
         await fs.cp(source, target, { recursive: true, errorOnExist: true, force: false, preserveTimestamps: true });
       }
       count += 1;
+      await onTransferred?.({ source, target, sourceStats: stats });
     } catch (err) {
       errors.push({ path: source, message: err.message });
     }
@@ -176,12 +184,12 @@ async function moveOne(source, target) {
   }
 }
 
-function copyEntries(sources, destDir) {
-  return transfer(sources, destDir, 'copy');
+function copyEntries(sources, destDir, onTransferred, exactTarget) {
+  return transfer(sources, destDir, 'copy', onTransferred, exactTarget);
 }
 
-function moveEntries(sources, destDir) {
-  return transfer(sources, destDir, 'move');
+function moveEntries(sources, destDir, onTransferred) {
+  return transfer(sources, destDir, 'move', onTransferred);
 }
 
 async function renameEntry(targetPath, newName) {

@@ -585,6 +585,116 @@ button:disabled {
   color: var(--danger);
 }
 
+.statusbar,
+.workspace-tools,
+.workspace-dialog > header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.statusbar > .workspace-tools {
+  margin-left: auto;
+  flex: none;
+}
+
+.workspace-tools button,
+.workspace-tools label {
+  white-space: nowrap;
+}
+
+.split-pane {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-left: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.split-pane[hidden] {
+  display: none;
+}
+
+.split-pane .workspace-tools {
+  flex-wrap: wrap;
+}
+
+#split-path {
+  flex: 1 1 100px;
+  min-width: 0;
+}
+
+#split-tabs {
+  max-width: 120px;
+}
+
+#split-status,
+#comparison-roots {
+  overflow-wrap: anywhere;
+}
+
+#split-files,
+#operation-jobs,
+#comparison-results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: auto;
+}
+
+#split-files li,
+#comparison-results label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  overflow-wrap: anywhere;
+}
+
+#split-files button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  text-align: left;
+}
+
+#split-files .icon {
+  flex: none;
+}
+
+.workspace-dialog {
+  width: min(680px, calc(100vw - 48px));
+  max-height: calc(100vh - 60px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.workspace-dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.workspace-dialog > header {
+  justify-content: space-between;
+}
+
+#operation-jobs,
+#comparison-results {
+  max-height: min(440px, 52vh);
+  margin-bottom: 12px;
+}
+
+#operation-jobs li {
+  border-top: 1px solid var(--border);
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+
 /* Icon-set images replace the emoji glyph at the same visual size. */
 .glyph-img {
   width: 18px;
@@ -2391,6 +2501,31 @@ html.resizing-column * {
   padding: 6px 10px;
   color: var(--muted);
   font-size: 12px;
+}
+
+.search-save {
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+
+.smart-folder-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: inherit;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+#smart-folder-list li:has([aria-current="true"]) {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-ring);
 }
 
 /* Drag-box selection */

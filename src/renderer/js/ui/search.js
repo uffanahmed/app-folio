@@ -2,11 +2,13 @@ import { api } from '../api.js';
 import { state } from '../state.js';
 import { el } from '../dom.js';
 import { on } from '../events/bus.js';
-import { load } from '../navigation.js';
+import { load, navigate } from '../navigation.js';
 import { renderList } from '../views/file-list.js';
 import { renderToolbar } from './toolbar.js';
 import { leaveSearchResults } from '../utils/search-state.js';
 import { EXTENSION_GROUPS } from '../utils/extension-groups.js';
+import { canSaveSearch, hasSearchCriteria, SEARCH_FLAGS } from '../utils/smart-folders.js';
+import { initSmartFolders } from './smart-folders.js';
 
 const RENDER_THROTTLE_MS = 150;
 const TYPING_DELAY_MS = 300;
@@ -33,7 +35,8 @@ const readOptions = () => ({
   extensions: [...selectedExtensions],
 });
 
-const hasCriteria = () => ui.query.value.trim() !== '' || selectedExtensions.size > 0;
+const hasCriteria = () => hasSearchCriteria(readOptions());
+const syncSave = () => { ui.save.disabled = !state.path || !canSaveSearch(readOptions()); };
 
 const showSummary = (text, isError = false) => {
   ui.summary.textContent = text;
@@ -90,8 +93,9 @@ const exitResults = async () => {
   if (leaveSearchResults()) await load(state.path);
 };
 
-const runSearch = async () => {
+const runSearch = async (smartFolderId = null) => {
   clearTimeout(typingTimer);
+  syncSave();
   if (!hasCriteria()) {
     showSummary('');
     await exitResults();
@@ -108,6 +112,7 @@ const runSearch = async () => {
   const id = nextSearchId++;
   state.search = {
     id,
+    smartFolderId,
     root: previous?.root ?? state.path,
     running: true,
     savedView: previous?.savedView ?? { mode: state.viewMode, thumbSize: state.thumbSize },
@@ -183,6 +188,7 @@ const syncTypePicker = () => {
 
 const onTypesChanged = () => {
   syncTypePicker();
+  syncSave();
   if (hasCriteria() || state.search) runSearch();
 };
 
@@ -267,6 +273,7 @@ export const openSearch = () => {
   ui.panel.hidden = false;
   el.searchButton?.classList.add('active');
   ui.query.placeholder = `Search in “${folderName(state.search?.root ?? state.path)}”`;
+  syncSave();
   ui.query.focus();
   ui.query.select();
 };
@@ -294,6 +301,20 @@ export const closeSearchPanel = async () => {
 
 export const toggleSearch = () => (isOpen() ? closeSearch() : openSearch());
 
+const openSmartFolder = async ({ id, root, options }) => {
+  clearTimeout(typingTimer);
+  closeTypePicker();
+  if (!(await navigate(root, { record: root !== state.path }))) return;
+  ui.query.value = options.query;
+  ui.mode.value = options.mode;
+  SEARCH_FLAGS.forEach((flag) => { ui[flag].checked = options[flag]; });
+  selectedExtensions.clear();
+  options.extensions.forEach((ext) => selectedExtensions.add(ext));
+  syncTypePicker();
+  openSearch();
+  await runSearch(id);
+};
+
 export const initSearch = () => {
   Object.assign(ui, {
     panel: $('search-panel'),
@@ -310,8 +331,18 @@ export const initSearch = () => {
     progressBar: $('search-progress-bar'),
     progressText: $('search-progress-text'),
     summary: $('search-summary'),
+    save: $('search-save'),
   });
 
+  initSmartFolders({
+    open: openSmartFolder,
+    getActiveId: () => state.search?.smartFolderId,
+    getDefinition: () => {
+      const options = readOptions();
+      const root = state.search?.root ?? state.path;
+      return root && canSaveSearch(options) ? { root, options } : null;
+    },
+  });
   el.searchButton?.addEventListener('click', toggleSearch);
   api.onMenu('menu:search', openSearch);
   api.onSearchBatch(onBatch);
@@ -321,12 +352,14 @@ export const initSearch = () => {
     runSearch();
   });
   ui.query.addEventListener('input', () => {
+    syncSave();
     clearTimeout(typingTimer);
     typingTimer = setTimeout(runSearch, TYPING_DELAY_MS);
   });
   // Changing an option re-runs the current search straight away.
   [ui.mode, ui.files, ui.folders, ui.hiddenFiles, ui.hiddenFolders, ui.caseSensitive, ui.deep].forEach((input) =>
     input.addEventListener('change', () => {
+      syncSave();
       if (hasCriteria()) runSearch();
     }),
   );
@@ -352,6 +385,7 @@ export const initSearch = () => {
 
   // Navigating away (opening a result folder, Back, a tab switch) ends the results but keeps the form.
   on('search-ended', () => {
+    clearTimeout(typingTimer);
     clearTimeout(renderTimer);
     renderTimer = null;
     setProgress(null);
@@ -359,6 +393,7 @@ export const initSearch = () => {
     if (isOpen()) ui.query.placeholder = `Search in “${folderName(state.path)}”`;
   });
   on('list-rendered', () => {
+    syncSave();
     if (isOpen() && !state.search) ui.query.placeholder = `Search in “${folderName(state.path)}”`;
   });
 };

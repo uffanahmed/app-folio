@@ -111,6 +111,8 @@ export const runAction = async (
       case 'rename':
         if (paths.length === 1) startRename(paths[0]);
         return;
+      case 'bulkRename':
+        return await api.openBulkRename(paths, state.path, state.showHidden);
       case 'trash': {
         if (!paths.length) return;
         const errors = [];

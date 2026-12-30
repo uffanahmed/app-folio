@@ -95,6 +95,12 @@
             </button>
           </div>
           <ul id="favorites"></ul>
+          <section id="smart-folders" aria-labelledby="smart-folders-heading" hidden>
+            <div class="sidebar-heading sidebar-locations-heading">
+              <h3 id="smart-folders-heading">Smart Folders</h3>
+            </div>
+            <ul id="smart-folder-list"></ul>
+          </section>
           <div class="sidebar-heading sidebar-locations-heading">
             <h3>Locations</h3>
           </div>
@@ -135,6 +141,7 @@
               <button type="button" id="search-close" class="icon-btn" data-icon="close" title="Close search (Esc)" aria-label="Close search"></button>
             </div>
             <div class="search-options">
+              <button type="button" class="search-save" id="search-save" disabled>Save Search</button>
               <label class="search-check"><input type="checkbox" id="search-files" checked /> File names</label>
               <label class="search-check"><input type="checkbox" id="search-folders" checked /> Folder names</label>
               <label class="search-check"><input type="checkbox" id="search-hidden-files" /> Hidden files</label>
@@ -162,6 +169,27 @@
           <div class="error" id="error" hidden></div>
         </main>
 
+        <section class="split-pane" id="split-pane" aria-label="Right file pane" hidden>
+          <div class="workspace-tools">
+            <label>Right tabs <select id="split-tabs" aria-label="Right pane tabs"></select></label>
+            <button type="button" id="split-new-tab">New tab</button>
+            <button type="button" id="split-close-tab">Close tab</button>
+          </div>
+          <form id="split-address" class="workspace-tools">
+            <button type="button" id="split-back" aria-label="Right pane back">←</button>
+            <button type="button" id="split-forward" aria-label="Right pane forward">→</button>
+            <input id="split-path" aria-label="Right pane folder path" spellcheck="false" required>
+            <button type="submit">Go</button>
+            <button type="button" id="split-pick">Browse…</button>
+          </form>
+          <div class="workspace-tools">
+            <button type="button" id="split-from-left" title="Command+Shift+Right">Send left selection →</button>
+            <button type="button" id="split-from-right" title="Command+Shift+Left">← Send right selection</button>
+          </div>
+          <p id="split-status" role="status"></p>
+          <ul id="split-files"></ul>
+        </section>
+
         <div
           class="panel-resizer"
           id="info-resizer"
@@ -183,7 +211,27 @@
 
       <footer class="statusbar">
         <span id="status"></span>
+        <div class="workspace-tools">
+          <button type="button" id="toggle-split" aria-pressed="false">Split View</button>
+          <button type="button" id="compare-folders">Compare Folders</button>
+          <button type="button" id="show-operations">Operations</button>
+        </div>
       </footer>
+      <dialog class="workspace-dialog" id="operations-dialog" aria-label="File operations">
+        <header><h2>File Operations</h2><form method="dialog"><button>Close</button></form></header>
+        <p>Stop skips remaining items. An item already being transferred finishes first.</p>
+        <ul id="operation-jobs"></ul>
+      </dialog>
+      <dialog class="workspace-dialog" id="comparison-dialog" aria-label="Folder comparison">
+        <header><h2>Folder Comparison</h2><form method="dialog"><button>Close</button></form></header>
+        <p id="comparison-roots"></p>
+        <p id="comparison-status" role="status"></p>
+        <ul id="comparison-results"></ul>
+        <div class="workspace-tools">
+          <button type="button" id="compare-copy-right" disabled>Copy checked to right</button>
+          <button type="button" id="compare-copy-left" disabled>Copy checked to left</button>
+        </div>
+      </dialog>
     </div>
     <script type="module" src="js/main.js"></script>
   </body>

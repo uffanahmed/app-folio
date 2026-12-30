@@ -10,6 +10,9 @@ const places = require('./places-service');
 const { createPreviewCache } = require('./preview-cache');
 const { buildContextMenu } = require('./menu');
 const { buildTransferPrompt } = require('./transfer-prompt');
+const { createOperationQueue } = require('./operation-queue');
+const { compareFolders } = require('./folder-comparison');
+const bulkRename = require('./bulk-rename');
 const pkg = require('../../package.json');
 
 // Cut/copy state lives here because Electron's clipboard can't hold file references.
@@ -42,7 +45,71 @@ function registerSearchIpc() {
   });
 }
 
-function registerFileIpc() {
+function registerFileIpc({ windows }) {
+  const renameSessions = new Map();
+  ipcMain.handle('bulk-rename:open', async (_event, paths, currentDir, showHidden) => {
+    let targets = paths;
+    if (!Array.isArray(targets)) throw new TypeError('Expected selected paths.');
+    if (!targets.length) {
+      const listing = await fileService.listDirectory(currentDir, { showHidden: showHidden === true });
+      targets = listing.entries.map((entry) => entry.path);
+    }
+    if (!targets.length) throw new Error('There are no items to rename.');
+    const entries = await bulkRename.loadEntries(targets);
+    const win = windows.openBulkRenameWindow();
+    renameSessions.set(win.webContents.id, { entries, running: false });
+    win.on('closed', () => renameSessions.delete(win.webContents.id));
+  });
+  const getSession = (event) => {
+    const session = renameSessions.get(event.sender.id);
+    if (!session) throw new Error('Bulk rename session is unavailable.');
+    return session;
+  };
+  ipcMain.handle('bulk-rename:entries', (event) => getSession(event).entries);
+  ipcMain.handle('bulk-rename:preview', (event, rules) => bulkRename.preview(getSession(event).entries, rules));
+  ipcMain.handle('bulk-rename:run', async (event, rules) => {
+    const session = getSession(event);
+    if (session.running) throw new Error('A rename is already in progress.');
+    session.running = true;
+    try {
+      const result = await bulkRename.run(session.entries, rules, (progress) => {
+        if (!event.sender.isDestroyed()) event.sender.send('bulk-rename:progress', progress);
+      });
+      windows.broadcast('bulk-rename:changed');
+      return result;
+    } finally {
+      session.running = false;
+    }
+  });
+  const queue = createOperationQueue({
+    notify: (jobs) => windows.broadcast('operations:changed', jobs),
+    trash: (target) => shell.trashItem(target),
+  });
+  const enqueueTransfer = (paths, destination, mode) => {
+    if (!Array.isArray(paths)) throw new TypeError('Transfer paths must be an array.');
+    if (!paths.length) return { count: 0, errors: [] };
+    return queue.enqueue(mode, paths.map((source) => ({ source, destination })), `${mode === 'move' ? 'Move' : 'Copy'} to ${destination}`);
+  };
+  ipcMain.handle('operations:list', () => queue.snapshot());
+  ipcMain.handle('operations:cancel', (_event, id) => queue.cancel(id));
+  ipcMain.handle('operations:undo', (_event, id) => queue.undo(id));
+  ipcMain.handle('folders:compare', (_event, left, right, options) => compareFolders(left, right, options));
+  ipcMain.handle('folders:copy-missing', async (_event, left, right, direction, selected, options) => {
+    if (!['left', 'right'].includes(direction) || !Array.isArray(selected) || !selected.length) {
+      throw new TypeError('Select files and a copy direction.');
+    }
+    const comparison = await compareFolders(left, right, options);
+    const available = new Set(comparison.rows.filter((row) => row.status === direction && row.copyable).map((row) => row.relative));
+    const sources = [...new Set(selected)];
+    if (!sources.every((relative) => available.has(relative))) throw new Error('The comparison has changed. Compare the folders again.');
+    const from = comparison[direction];
+    const to = comparison[direction === 'left' ? 'right' : 'left'];
+    return queue.enqueue('copy', sources.map((relative) => ({
+      source: path.join(from, relative),
+      destination: path.dirname(path.join(to, relative)),
+      expectedTarget: path.join(to, relative),
+    })), `Copy missing files to ${to}`);
+  });
   registerSearchIpc();
   ipcMain.handle('fs:home', () => app.getPath('home'));
   ipcMain.handle('fs:favorites', () => fileService.getFavorites());
@@ -75,27 +142,13 @@ function registerFileIpc() {
   ipcMain.handle('fs:mkdir', (_event, dirPath) => fileService.createFolder(dirPath));
   ipcMain.handle('fs:rename', (_event, targetPath, newName) => fileService.renameEntry(targetPath, newName));
 
-  ipcMain.handle('fs:duplicate', async (_event, paths) => {
-    const result = { count: 0, errors: [] };
-    for (const p of paths) {
-      const { count, errors } = await fileService.copyEntries([p], path.dirname(p));
-      result.count += count;
-      result.errors.push(...errors);
-    }
-    return result;
+  ipcMain.handle('fs:duplicate', (_event, paths) => {
+    if (!Array.isArray(paths) || !paths.every((item) => typeof item === 'string')) throw new TypeError('Duplicate paths must be an array of file paths.');
+    if (!paths.length) return { count: 0, errors: [] };
+    return queue.enqueue('copy', paths.map((source) => ({ source, destination: path.dirname(source) })), 'Duplicate items');
   });
 
-  ipcMain.handle('fs:transfer', async (_event, paths, destDir, mode) => {
-    if (!Array.isArray(paths) || !paths.every((item) => typeof item === 'string')) {
-      throw new TypeError('Transfer paths must be an array of file paths');
-    }
-    if (!['copy', 'move'].includes(mode)) throw new TypeError('Transfer mode must be copy or move');
-    const destination = await fileService.statEntry(destDir);
-    if (!destination.isDirectory) throw new Error(`"${destDir}" is not a folder`);
-    return mode === 'move'
-      ? fileService.moveEntries(paths, destDir)
-      : fileService.copyEntries(paths, destDir);
-  });
+  ipcMain.handle('fs:transfer', (_event, paths, destDir, mode) => enqueueTransfer(paths, destDir, mode));
 
   ipcMain.handle('clipboard:set', (_event, mode, paths) => {
     fileClipboard = { mode, paths };
@@ -107,14 +160,12 @@ function registerFileIpc() {
     const destination = await fileService.statEntry(destDir);
     if (!destination.isDirectory) throw new Error(`"${destDir}" is not a folder`);
 
-    const { mode, paths } = fileClipboard;
-    const result =
-      mode === 'cut'
-        ? await fileService.moveEntries(paths, destDir)
-        : await fileService.copyEntries(paths, destDir);
-
-    // A cut is a one-time move, so the clipboard is cleared once it has been used.
+    const clipboard = fileClipboard;
+    if (!clipboard) return { count: 0, errors: [] };
+    const { mode, paths } = clipboard;
     if (mode === 'cut') fileClipboard = null;
+    const result = await enqueueTransfer(paths, destDir, mode === 'cut' ? 'move' : 'copy');
+    if (mode === 'cut' && result.cancelled && !result.count && !fileClipboard) fileClipboard = clipboard;
     return result;
   });
 
@@ -281,7 +332,7 @@ function registerPlacesIpc({ windows }) {
 }
 
 function registerIpc(services) {
-  registerFileIpc();
+  registerFileIpc(services);
   registerFavoriteIpc(services);
   registerAppIpc(services);
   registerPlacesIpc(services);

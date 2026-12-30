@@ -8,6 +8,9 @@ import { handleSidebarContextAction, initSidebar, renderSidebar, toggleSidebar }
 import { setViewMode, setThumbSize } from './ui/view-options.js';
 import { initListHeader } from './ui/list-header.js';
 import { initPlaces } from './ui/places.js';
+import { initSplitPane } from './ui/split-pane.js';
+import { initOperations } from './ui/operations.js';
+import { initFolderComparison } from './ui/folder-comparison.js';
 import { applyMediaView } from './utils/media-folder.js';
 import { applyFolderSort } from './utils/folder-sort.js';
 import { applyDefaultView } from './utils/default-view.js';
@@ -70,6 +73,7 @@ const bindMenu = () => {
     void renderSidebar(navigate);
   });
   api.onPreviewCacheCleared(() => void refresh());
+  api.onBulkRenameChanged(() => { if (!state.search) void refresh(); });
 
   api.onMenu('menu:back', goBack);
   api.onMenu('menu:forward', goForward);
@@ -140,6 +144,9 @@ const init = async () => {
   initPanelResizers();
   initSidebar();
   initPlaces(navigate);
+  initSplitPane();
+  initOperations();
+  initFolderComparison();
   initGallery();
   initColumns({ navigate, selectOnly });
   bindToolbar();

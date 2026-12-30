@@ -9,10 +9,14 @@ import { applyMediaView } from './utils/media-folder.js';
 import { applyFolderSort } from './utils/folder-sort.js';
 import { applyDefaultView } from './utils/default-view.js';
 
+let latestLoad = 0;
+
 export const load = async (dirPath) => {
+  const request = ++latestLoad;
   leaveSearchResults();
   try {
     const result = await api.list(dirPath, { showHidden: state.showHidden });
+    if (request !== latestLoad) return false;
     const changedFolder = result.path !== state.path;
     state.path = result.path;
     // Opening a folder inside the column tree must stay in column view.
@@ -32,13 +36,18 @@ export const load = async (dirPath) => {
     if (changedFolder) state.anchor = null;
     showError('');
   } catch (err) {
+    if (request !== latestLoad) return false;
     state.entries = [];
     state.byPath = new Map();
     state.selected = new Set();
     showError(`Cannot open "${dirPath}": ${err.message}`);
+    renderToolbar();
+    renderList();
+    return false;
   }
   renderToolbar();
   renderList();
+  return true;
 };
 
 // Navigating truncates forward history, like a browser.

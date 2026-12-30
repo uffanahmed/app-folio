@@ -161,6 +161,25 @@ function openAboutWindow() {
   return win;
 }
 
+function openBulkRenameWindow() {
+  const win = new BrowserWindow({
+    width: 1180,
+    height: 800,
+    minWidth: 760,
+    minHeight: 560,
+    title: 'Bulk Rename',
+    titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { x: 16, y: 22 },
+    show: false,
+    backgroundColor: backgroundColor(),
+    webPreferences: webPreferences(),
+  });
+  win.loadURL('app://renderer/bulk-rename.html');
+  openLinksExternally(win);
+  showWhenReady(win);
+  return win;
+}
+
 const broadcast = (channel, payload) => {
   BrowserWindow.getAllWindows().forEach((win) => win.webContents.send(channel, payload));
 };
@@ -175,6 +194,7 @@ module.exports = {
   openSettingsWindow,
   openAboutWindow,
   openRemoteWindow,
+  openBulkRenameWindow,
   getActiveMainWindow,
   isMainWindow,
   broadcast,

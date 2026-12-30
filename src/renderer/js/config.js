@@ -9,6 +9,7 @@ export const STORAGE_KEYS = {
   infoOpen: 'appfolio.infoOpen',
   sidebarWidth: 'appfolio.sidebarWidth',
   infoPanelWidth: 'appfolio.infoPanelWidth',
+  smartFolders: 'appfolio.smartFolders',
 };
 
 export const IMAGE_EXTENSIONS = /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i;

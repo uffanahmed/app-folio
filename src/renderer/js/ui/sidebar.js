@@ -123,7 +123,7 @@ export const initSidebar = () => {
   );
   el.sidebar.addEventListener('contextmenu', (event) => {
     event.preventDefault();
-    if (event.target.closest('li[data-place]')) return;
+    if (event.target.closest('li[data-place], #smart-folders')) return;
     const item = event.target.closest('li[data-favorite-type]');
     if (!item || !el.sidebar.contains(item)) {
       api.showContextMenu({ source: 'sidebar', itemType: 'root' });
