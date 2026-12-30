@@ -37,6 +37,7 @@ th { position: sticky; top: 0; z-index: 1; background: var(--panel-raised); colo
 td, th { padding: 10px 12px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 td + td, th + th { border-left: 1px solid var(--border); }
 td small { display: block; color: var(--danger); padding-top: 4px; }
+td small.metadata-note { color: var(--muted); }
 tr.changed td:last-child { color: var(--accent); }
 tr.invalid td:last-child { color: var(--danger); }
 .feedback { min-height: 30px; padding-top: 10px; color: var(--muted); }

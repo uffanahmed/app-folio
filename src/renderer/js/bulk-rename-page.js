@@ -24,12 +24,19 @@ const getRules = () => Object.fromEntries([...form.elements]
 const render = (items) => {
   rows.replaceChildren(...items.map((item) => {
     const row = document.createElement('tr');
-    row.className = item.error ? 'invalid' : item.after !== item.name ? 'changed' : '';
+    row.className = item.error ? 'invalid' : item.after !== item.name || item.needsUpdate ? 'changed' : '';
     const before = document.createElement('td');
     before.textContent = item.name;
     before.title = item.path;
     const after = document.createElement('td');
     after.textContent = item.after;
+    if (item.needsUpdate && !item.error) {
+      const note = document.createElement('small');
+      note.className = 'metadata-note';
+      note.textContent = form.elements.destinationMode.value !== 'rename'
+        ? `Destination: ${item.destination}` : 'Permissions or timestamps will also change';
+      after.append(note);
+    }
     if (item.error) {
       const error = document.createElement('small');
       error.textContent = item.error;
@@ -38,7 +45,7 @@ const render = (items) => {
     row.append(before, after);
     return row;
   }));
-  const changed = items.filter((item) => item.name !== item.after).length;
+  const changed = items.filter((item) => item.name !== item.after || item.needsUpdate).length;
   const invalid = items.filter((item) => item.error).length;
   counter.textContent = `${items.length} items · ${changed} changes`;
   apply.disabled = running || completed || !changed || Boolean(invalid);
@@ -66,13 +73,24 @@ form.addEventListener('input', schedulePreview);
 form.addEventListener('change', schedulePreview);
 form.addEventListener('reset', () => setTimeout(schedulePreview, 0));
 document.getElementById('cancel').addEventListener('click', () => window.close());
+document.getElementById('destination-pick').addEventListener('click', async () => {
+  try {
+    const path = await api.pickFolder();
+    if (path) {
+      form.elements.destinationPath.value = path;
+      schedulePreview();
+    }
+  } catch (error) {
+    message(`Could not choose a destination: ${error.message}`, true);
+  }
+});
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') window.close();
 });
 api.onBulkRenameProgress(({ done, total, count }) => {
   progress.max = total || 1;
   progress.value = done;
-  message(`Renaming ${done} of ${total} · ${count} completed`);
+  message(`Processing ${done} of ${total} · ${count} completed`);
 });
 apply.addEventListener('click', async () => {
   if (running || completed || apply.disabled) return;
@@ -83,15 +101,15 @@ apply.addEventListener('click', async () => {
   form.querySelectorAll('input, select, button').forEach((input) => { input.disabled = true; });
   document.getElementById('cancel').disabled = true;
   progress.hidden = false;
-  message('Preparing rename…');
+  message('Preparing changes…');
   try {
     const result = await api.runBulkRename(getRules());
     completed = true;
     message(result.errors.length
-      ? `${result.count} renamed; ${result.errors.length} issue(s): ${result.errors.map((error) => `${error.path}: ${error.message}`).join('; ')}`
-      : `Finished. Renamed ${result.count} item(s).`, result.errors.length > 0);
+      ? `${result.count} processed; ${result.errors.length} issue(s): ${result.errors.map((error) => `${error.path}: ${error.message}`).join('; ')}`
+      : `Finished. Processed ${result.count} item(s).`, result.errors.length > 0);
   } catch (error) {
-    message(`Rename failed: ${error.message}`, true);
+    message(`Could not apply changes: ${error.message}`, true);
     running = false;
     form.querySelectorAll('input, select, button').forEach((input) => { input.disabled = false; });
   } finally {

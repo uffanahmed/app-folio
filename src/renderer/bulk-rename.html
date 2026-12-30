@@ -19,8 +19,14 @@
         <p class="hint">Rules run in the order shown. File extensions are kept unless changed below.</p>
         <section class="card">
           <div class="card-head"><span class="badge">☰</span><div><h3>Filter items</h3><p>Filter the selected items by name and type</p></div></div>
-          <div class="fields"><label>Mask (* and ?)<input name="filterMask" placeholder="All names"></label></div>
-          <div class="checks"><label><input type="checkbox" name="filterFiles" checked> Files</label><label><input type="checkbox" name="filterFolders" checked> Folders</label><label><input type="checkbox" name="filterHidden" checked> Hidden</label><label><input type="checkbox" name="filterRegex"> Regex mask</label><label><input type="checkbox" name="filterCase"> Match case</label></div>
+          <div class="fields"><label>Mask (* and ?)<input name="filterMask" placeholder="All names"></label>
+            <label>Maximum depth (0 = unlimited)<input type="number" name="filterDepth" min="0" value="0"></label>
+            <label>Minimum name length<input type="number" name="filterNameMin" min="0" value="0"></label>
+            <label>Maximum name length (0 = any)<input type="number" name="filterNameMax" min="0" value="0"></label>
+            <label>Minimum path length<input type="number" name="filterPathMin" min="0" value="0"></label>
+            <label>Maximum path length (0 = any)<input type="number" name="filterPathMax" min="0" value="0"></label>
+          </div>
+          <div class="checks"><label><input type="checkbox" name="filterFiles" checked> Files</label><label><input type="checkbox" name="filterFolders" checked> Folders</label><label><input type="checkbox" name="filterHidden" checked> Hidden</label><label><input type="checkbox" name="filterSubfolders"> Include subfolders</label><label><input type="checkbox" name="filterRegex"> Regex mask</label><label><input type="checkbox" name="filterCase"> Match case</label></div>
         </section>
         <section class="card">
           <div class="card-head"><span class="badge">01</span><div><h3>Name</h3><p>Choose your starting name</p></div></div>
@@ -50,7 +56,11 @@
             <label>Remove from position<input type="number" name="removeStart" min="0" value="0"></label>
             <label>Number to remove<input type="number" name="removeLength" min="0" value="0"></label>
             <label>Remove characters<input name="removeChars" placeholder="e.g. _-"></label>
+            <label>Remove words<input name="removeWords" placeholder="Comma-separated words"></label>
+            <label>Crop<select name="cropMode"><option value="none">None</option><option value="before">Through text</option><option value="after">From text onward</option></select></label>
+            <label>Crop text<input name="cropText" placeholder="Text to find"></label>
             <label>Letter case<select name="caseMode"><option value="same">Keep case</option><option value="lower">lowercase</option><option value="upper">UPPERCASE</option><option value="title">Title Case</option><option value="sentence">Sentence case</option></select></label>
+            <label>Case exceptions<input name="caseExceptions" placeholder="e.g. iPhone, macOS"></label>
           </div>
           <div class="checks"><label><input type="checkbox" name="removeDigits"> Remove digits</label><label><input type="checkbox" name="removeSymbols"> Remove symbols</label><label><input type="checkbox" name="removeAccents"> Remove accents</label><label><input type="checkbox" name="trim"> Trim spaces</label></div>
         </section>
@@ -69,30 +79,53 @@
         </section>
         <section class="card">
           <div class="card-head"><span class="badge">06</span><div><h3>Parent folder</h3><p>Include the containing folder name</p></div></div>
-          <div class="fields"><label>Position<select name="parentMode"><option value="none">None</option><option value="prefix">Prefix</option><option value="suffix">Suffix</option></select></label><label>Separator<input name="parentSeparator" placeholder="e.g. -"></label></div>
+          <div class="fields"><label>Position<select name="parentMode"><option value="none">None</option><option value="prefix">Prefix</option><option value="suffix">Suffix</option></select></label><label>Separator<input name="parentSeparator" placeholder="e.g. -"></label><label>Parent levels<input type="number" name="parentLevels" min="1" max="100" value="1"></label></div>
         </section>
         <section class="card">
           <div class="card-head"><span class="badge">07</span><div><h3>Auto date</h3><p>Insert a creation or modification date</p></div></div>
           <div class="fields">
             <label>Position<select name="dateMode"><option value="none">None</option><option value="prefix">Prefix</option><option value="suffix">Suffix</option></select></label>
             <label>Date<select name="dateType"><option value="created">Created</option><option value="modified">Modified</option></select></label>
-            <label>Format<select name="dateFormat"><option value="ymd">YYYY-MM-DD</option><option value="dmy">DD-MM-YYYY</option><option value="mdy">MM-DD-YYYY</option></select></label>
+            <label>Format<select name="dateFormat"><option value="ymd">YYYY-MM-DD</option><option value="dmy">DD-MM-YYYY</option><option value="mdy">MM-DD-YYYY</option><option value="custom">Custom</option></select></label>
+            <label>Custom format<input name="dateCustom" placeholder="YYYY_MM_DD"></label>
+            <label>Offset in days<input type="number" name="dateOffset" min="-100000" max="100000" value="0"></label>
             <label>Separator<input name="dateSeparator" placeholder="e.g. _"></label>
           </div>
         </section>
         <section class="card">
           <div class="card-head"><span class="badge">08</span><div><h3>Numbering</h3><p>Sequential numbers follow the preview order</p></div></div>
           <div class="fields">
-            <label>Position<select name="numberMode"><option value="none">None</option><option value="prefix">Prefix</option><option value="suffix">Suffix</option></select></label>
+            <label>Position<select name="numberMode"><option value="none">None</option><option value="prefix">Prefix</option><option value="suffix">Suffix</option><option value="insert">Insert</option></select></label>
+            <label>Insert at<input type="number" name="numberPosition" min="0" value="0"></label>
             <label>Start<input type="number" name="numberStart" min="0" max="1000000" value="1"></label>
             <label>Increment<input type="number" name="numberStep" min="0" max="1000000" value="1"></label>
             <label>Minimum digits<input type="number" name="numberPad" min="0" max="20" value="0"></label>
             <label>Separator<input name="numberSeparator" placeholder="e.g. _"></label>
+            <label>Base<input type="number" name="numberBase" min="2" max="36" value="10"></label>
+            <label>Digit case<select name="numberCase"><option value="lower">Lowercase</option><option value="upper">Uppercase</option></select></label>
+            <label>Repeat after<input type="number" name="numberCycle" min="0" value="0"></label>
           </div>
+          <div class="checks"><label><input type="checkbox" name="numberPerFolder"> Restart in each folder</label></div>
         </section>
         <section class="card">
           <div class="card-head"><span class="badge">09</span><div><h3>Extension</h3><p>Applies only to files</p></div></div>
           <div class="fields"><label>Mode<select name="extensionMode"><option value="same">Keep extension</option><option value="lower">Lowercase</option><option value="upper">Uppercase</option><option value="remove">Remove</option><option value="fixed">Replace with</option></select></label><label>New extension<input name="extensionValue" placeholder="e.g. jpg"></label></div>
+        </section>
+        <section class="card">
+          <div class="card-head"><span class="badge">10</span><div><h3>Character translations</h3><p>Each character is replaced by the one in the same position</p></div></div>
+          <div class="fields"><label>From<input name="translateFrom" placeholder="e.g. _-"></label><label>To<input name="translateTo" placeholder="e.g. -_"></label></div>
+        </section>
+        <section class="card">
+          <div class="card-head"><span class="badge">11</span><div><h3>Permissions &amp; timestamps</h3><p>Optional. Symbolic links are not supported for these changes.</p></div></div>
+          <div class="fields"><label>Unix permissions (octal)<input name="permissions" placeholder="e.g. 644 or 0755"></label>
+            <label>Access date<input type="datetime-local" name="timestampAccessed"></label>
+            <label>Modified date<input type="datetime-local" name="timestampModified"></label></div>
+        </section>
+        <section class="card">
+          <div class="card-head"><span class="badge">12</span><div><h3>Copy or move to folder</h3><p>Regular files only. Uncheck Folders in filters first; existing files are never replaced.</p></div></div>
+          <div class="fields"><label>Operation<select name="destinationMode"><option value="rename">Rename in place</option><option value="copy">Copy to folder</option><option value="move">Move to folder</option></select></label>
+            <label>Destination folder<input name="destinationPath" placeholder="Absolute folder path"></label>
+            <button type="button" id="destination-pick">Choose folder…</button></div>
         </section>
       </form>
       <section class="preview" aria-labelledby="preview-title">
@@ -103,7 +136,7 @@
         </div>
         <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
         <progress id="progress" max="1" value="0" hidden aria-label="Rename progress"></progress>
-        <div class="actions"><button type="button" id="cancel">Close</button><button type="button" id="apply" class="primary" disabled>Rename items</button></div>
+        <div class="actions"><button type="button" id="cancel">Close</button><button type="button" id="apply" class="primary" disabled>Apply changes</button></div>
       </section>
     </main>
     <script type="module" src="js/bulk-rename-page.js"></script>

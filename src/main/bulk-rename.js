@@ -42,6 +42,21 @@ function renameName(entry, rules, index) {
     const chars = new Set([...String(rules.removeChars)]);
     name = [...name].filter((character) => !chars.has(character)).join('');
   }
+  if (rules.removeWords) {
+    const words = String(rules.removeWords).split(',').map((word) => word.trim()).filter(Boolean);
+    for (const word of words) {
+      const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      name = name.replace(new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}(?=$|[^\\p{L}\\p{N}])`, 'giu'), '$1');
+    }
+  }
+  if (rules.cropText && rules.cropMode !== 'none') {
+    const index = name.indexOf(String(rules.cropText));
+    if (index >= 0) {
+      name = rules.cropMode === 'before'
+        ? name.slice(index + String(rules.cropText).length)
+        : name.slice(0, index);
+    }
+  }
   if (rules.removeDigits) name = name.replace(/\d/g, '');
   if (rules.removeSymbols) name = name.replace(/[^\p{L}\p{N}\s]/gu, '');
   if (rules.removeAccents) name = name.normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC');
@@ -50,6 +65,20 @@ function renameName(entry, rules, index) {
   if (rules.caseMode === 'upper') name = name.toLocaleUpperCase();
   if (rules.caseMode === 'title') name = name.toLocaleLowerCase().replace(/(^|[\s_\-])(\p{L})/gu, (_, sep, c) => sep + c.toLocaleUpperCase());
   if (rules.caseMode === 'sentence') name = name.toLocaleLowerCase().replace(/\p{L}/u, (c) => c.toLocaleUpperCase());
+  if (rules.caseMode && rules.caseMode !== 'same' && rules.caseExceptions) {
+    const exceptions = new Map(String(rules.caseExceptions).split(',').map((word) => word.trim())
+      .filter(Boolean).map((word) => [fold(word), word]));
+    name = name.replace(/[\p{L}\p{N}]+/gu, (word) => exceptions.get(fold(word)) ?? word);
+  }
+  if (rules.translateFrom || rules.translateTo) {
+    const from = [...String(rules.translateFrom ?? '')];
+    const to = [...String(rules.translateTo ?? '')];
+    if (from.length !== to.length || new Set(from).size !== from.length) {
+      throw new Error('Character translations need unique source characters and an equal number of replacement characters.');
+    }
+    const replacements = new Map(from.map((character, i) => [character, to[i]]));
+    name = [...name].map((character) => replacements.get(character) ?? character).join('');
+  }
   if (rules.partMode && rules.partMode !== 'none') {
     const start = number(rules.partStart);
     const length = number(rules.partLength);
@@ -62,23 +91,45 @@ function renameName(entry, rules, index) {
   if (rules.insert) name = name.slice(0, position) + rules.insert + name.slice(position);
   name = String(rules.prefix ?? '') + name + String(rules.suffix ?? '');
   if (rules.parentMode && rules.parentMode !== 'none') {
-    const parent = path.basename(path.dirname(entry.path));
+    const levels = Math.max(1, Math.min(number(rules.parentLevels, 1), 100));
+    let dir = path.dirname(entry.path);
+    const parents = [];
+    for (let i = 0; i < levels && path.dirname(dir) !== dir; i += 1) {
+      parents.unshift(path.basename(dir));
+      dir = path.dirname(dir);
+    }
+    const parent = parents.join(String(rules.parentSeparator ?? ''));
     name = rules.parentMode === 'prefix' ? parent + String(rules.parentSeparator ?? '') + name : name + String(rules.parentSeparator ?? '') + parent;
   }
   if (rules.dateMode && rules.dateMode !== 'none') {
     const date = new Date(rules.dateType === 'modified' ? entry.modifiedMs : entry.createdMs);
     if (!Number.isFinite(date.getTime())) throw new Error('Date is unavailable.');
+    const offset = Number(rules.dateOffset ?? 0);
+    if (!Number.isSafeInteger(offset) || Math.abs(offset) > 100000) throw new Error('Date offset must be between -100000 and 100000 days.');
+    date.setDate(date.getDate() + offset);
     const year = String(date.getFullYear());
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     const parts = rules.dateFormat === 'dmy' ? [day, month, year] : rules.dateFormat === 'mdy' ? [month, day, year] : [year, month, day];
-    const part = parts.join('-');
+    const pattern = rules.dateFormat === 'custom' ? String(rules.dateCustom ?? '') : '';
+    if (rules.dateFormat === 'custom' && !pattern) throw new Error('Enter a custom date format.');
+    const part = pattern
+      ? pattern.replace(/YYYY|YY|MM|DD/g, (token) => ({ YYYY: year, YY: year.slice(-2), MM: month, DD: day })[token])
+      : parts.join('-');
     name = rules.dateMode === 'prefix' ? part + String(rules.dateSeparator ?? '') + name : name + String(rules.dateSeparator ?? '') + part;
   }
   if (rules.numberMode && rules.numberMode !== 'none') {
     const value = number(rules.numberStart, 1) + index * number(rules.numberStep, 1);
-    const text = String(value).padStart(Math.min(number(rules.numberPad), 20), '0');
-    name = rules.numberMode === 'prefix' ? text + String(rules.numberSeparator ?? '') + name : name + String(rules.numberSeparator ?? '') + text;
+    const base = number(rules.numberBase, 10);
+    if (base < 2 || base > 36) throw new Error('Numbering base must be between 2 and 36.');
+    let text = value.toString(base).padStart(Math.min(number(rules.numberPad), 20), '0');
+    if (rules.numberCase === 'upper') text = text.toUpperCase();
+    const separator = String(rules.numberSeparator ?? '');
+    if (rules.numberMode === 'prefix') name = text + separator + name;
+    else if (rules.numberMode === 'insert') {
+      const at = Math.min(number(rules.numberPosition), name.length);
+      name = name.slice(0, at) + text + separator + name.slice(at);
+    } else name = name + separator + text;
   }
   if (!entry.isDirectory) {
     if (rules.extensionMode === 'lower') ext = ext.toLocaleLowerCase();
@@ -100,34 +151,104 @@ async function loadEntries(paths) {
   return Promise.all(unique.map(async (target) => {
     const stat = await fs.lstat(target);
     return { path: target, name: path.basename(target), isDirectory: stat.isDirectory(),
-      createdMs: stat.birthtimeMs, modifiedMs: stat.mtimeMs, dev: stat.dev, ino: stat.ino };
+      isSymlink: stat.isSymbolicLink(), createdMs: stat.birthtimeMs, modifiedMs: stat.mtimeMs, dev: stat.dev, ino: stat.ino };
   }));
 }
 
+function metadataChanges(rules) {
+  const permissions = String(rules.permissions ?? '').trim();
+  if (permissions && !/^[0-7]{3,4}$/.test(permissions)) throw new Error('Permissions must be an octal mode, such as 644 or 0755.');
+  const readDate = (value, label) => {
+    if (!value) return null;
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) throw new Error(`${label} is invalid.`);
+    return date.getTime();
+  };
+  return {
+    permissions: permissions ? parseInt(permissions, 8) : null,
+    accessedMs: readDate(rules.timestampAccessed, 'Access date'),
+    modifiedMs: readDate(rules.timestampModified, 'Modified date'),
+  };
+}
+
+async function expandEntries(entries, rules) {
+  if (!rules.filterSubfolders) return entries;
+  const found = [...entries];
+  const seen = new Set(entries.map((entry) => entry.path));
+  const pending = entries.filter((entry) => entry.isDirectory).map((entry) => ({ ...entry, depth: 0 }));
+  const maxDepth = number(rules.filterDepth);
+  while (pending.length) {
+    const folder = pending.shift();
+    if (maxDepth && folder.depth >= maxDepth) continue;
+    const current = await fs.lstat(folder.path);
+    if (!current.isDirectory() || current.dev !== folder.dev || current.ino !== folder.ino) {
+      throw new Error(`Folder changed since selection: ${folder.path}`);
+    }
+    const children = await fs.readdir(folder.path, { withFileTypes: true });
+    children.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    for (const child of children) {
+      if (rules.filterHidden === false && child.name.startsWith('.')) continue;
+      const target = path.join(folder.path, child.name);
+      if (seen.has(target)) continue;
+      if (found.length >= 2000) throw new Error('Recursive selection exceeds 2,000 items. Reduce the depth or selection.');
+      const [entry] = await loadEntries([target]);
+      found.push(entry);
+      seen.add(target);
+      if (entry.isDirectory) pending.push({ ...entry, depth: folder.depth + 1 });
+    }
+  }
+  return found;
+}
+
 async function preview(entries, rules) {
+  const metadata = metadataChanges(rules);
+  const hasMetadata = Object.values(metadata).some((value) => value !== null);
+  const transferMode = rules.destinationMode === 'copy' || rules.destinationMode === 'move' ? rules.destinationMode : null;
+  const destination = transferMode ? String(rules.destinationPath ?? '').trim() : '';
+  if (transferMode) {
+    if (!path.isAbsolute(destination)) throw new Error('Choose an absolute destination folder.');
+    const stat = await fs.stat(destination);
+    if (!stat.isDirectory()) throw new Error('The destination is not a folder.');
+  }
   const mask = String(rules.filterMask ?? '').trim();
   const pattern = mask ? new RegExp(
     rules.filterRegex ? mask : `^${mask.split('*').map((part) => part.split('?').map((piece) => piece.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.')).join('.*')}$`,
     rules.filterCase ? '' : 'i',
   ) : null;
+  const matchesLength = (length, min, max) => length >= number(min) && (!number(max) || length <= number(max));
   const filtered = entries.filter((entry) => (entry.isDirectory ? rules.filterFolders !== false : rules.filterFiles !== false)
-    && (rules.filterHidden !== false || !entry.name.startsWith('.')) && (!pattern || pattern.test(entry.name)));
+    && (rules.filterHidden !== false || !entry.name.startsWith('.')) && (!pattern || pattern.test(entry.name))
+    && matchesLength(entry.name.length, rules.filterNameMin, rules.filterNameMax)
+    && matchesLength(entry.path.length, rules.filterPathMin, rules.filterPathMax));
+  const perFolder = new Map();
   const rows = filtered.map((entry, index) => {
-    const after = renameName(entry, rules, index);
-    return { ...entry, after, error: validName(after) ? '' : 'Enter a valid filename.' };
+    let sequence = index;
+    if (rules.numberPerFolder) {
+      const folder = path.dirname(entry.path);
+      sequence = perFolder.get(folder) ?? 0;
+      perFolder.set(folder, sequence + 1);
+    }
+    const cycle = number(rules.numberCycle);
+    if (cycle) sequence %= cycle;
+    const after = renameName(entry, rules, sequence);
+    const error = !validName(after) ? 'Enter a valid filename.'
+      : transferMode && (entry.isDirectory || entry.isSymlink) ? 'Copy or move supports regular files only; exclude folders and symbolic links.'
+        : hasMetadata && entry.isSymlink ? 'Metadata changes for symbolic links are not supported.' : '';
+    return { ...entry, after, destination: transferMode ? destination : path.dirname(entry.path),
+      needsUpdate: hasMetadata || Boolean(transferMode), error };
   });
   const targets = new Map();
   for (const row of rows) {
-    const key = `${path.dirname(row.path)}\0${fold(row.after)}`;
+    const key = `${row.destination}\0${fold(row.after)}`;
     if (targets.has(key)) {
       row.error = 'Multiple items have the same destination.';
       targets.get(key).error = row.error;
     } else targets.set(key, row);
-    if (!row.error && row.after !== row.name) {
+    if (!row.error && (row.after !== row.name || transferMode)) {
       try {
-        const stat = await fs.lstat(path.join(path.dirname(row.path), row.after));
-        const names = await fs.readdir(path.dirname(row.path));
-        if (names.includes(row.after) || stat.dev !== row.dev || stat.ino !== row.ino) {
+        const stat = await fs.lstat(path.join(row.destination, row.after));
+        const names = await fs.readdir(row.destination);
+        if (transferMode || names.includes(row.after) || stat.dev !== row.dev || stat.ino !== row.ino) {
           row.error = 'An item with this name already exists.';
         }
       } catch (error) {
@@ -141,41 +262,66 @@ async function preview(entries, rules) {
 async function run(entries, rules, onProgress = () => {}) {
   const rows = await preview(entries, rules);
   if (rows.some((row) => row.error)) throw new Error('Resolve all filename conflicts before renaming.');
-  const changed = rows.filter((row) => row.after !== row.name);
+  const metadata = metadataChanges(rules);
+  const transferMode = rules.destinationMode === 'copy' || rules.destinationMode === 'move' ? rules.destinationMode : null;
+  const changed = rows.filter((row) => row.after !== row.name || row.needsUpdate)
+    .sort((a, b) => b.path.split(path.sep).length - a.path.split(path.sep).length);
   const errors = [];
   let count = 0;
   for (const [index, row] of changed.entries()) {
-    const target = path.join(path.dirname(row.path), row.after);
+    const target = path.join(row.destination, row.after);
     let placeholder;
+    let renamed = false;
     try {
       const current = await fs.lstat(row.path);
       if (current.dev !== row.dev || current.ino !== row.ino) throw new Error('The original item has changed.');
-      let sameItem = false;
-      if (fold(row.name) === fold(row.after)) {
-        try {
-          const existing = await fs.lstat(target);
-          if (existing.dev !== row.dev || existing.ino !== row.ino) throw new Error('The destination already exists.');
-          if ((await fs.readdir(path.dirname(row.path))).includes(row.after)) throw new Error('The destination already exists.');
-          sameItem = true;
-        } catch (error) {
-          if (error.code !== 'ENOENT') throw error;
+      if (row.needsUpdate && current.isSymbolicLink()) throw new Error('Metadata changes for symbolic links are not supported.');
+      if (transferMode) {
+        if (!current.isFile()) throw new Error('Copy or move supports regular files only.');
+        await fs.copyFile(row.path, target, fs.constants.COPYFILE_EXCL);
+        renamed = true;
+        await fs.utimes(target, current.atime, current.mtime);
+        if (transferMode === 'move') {
+          const after = await fs.lstat(row.path);
+          if (after.dev !== current.dev || after.ino !== current.ino || after.size !== current.size || after.mtimeMs !== current.mtimeMs || after.ctimeMs !== current.ctimeMs) {
+            throw new Error('The source changed during copying; both files were kept.');
+          }
+          await fs.unlink(row.path);
         }
-      }
-      if (sameItem) {
-        await fs.rename(row.path, target);
       } else {
-        if (current.isDirectory()) await fs.mkdir(target);
-        else {
-          const handle = await fs.open(target, 'wx');
-          await handle.close();
+        let sameItem = false;
+        if (row.name !== row.after && fold(row.name) === fold(row.after)) {
+          try {
+            const existing = await fs.lstat(target);
+            if (existing.dev !== row.dev || existing.ino !== row.ino) throw new Error('The destination already exists.');
+            if ((await fs.readdir(path.dirname(row.path))).includes(row.after)) throw new Error('The destination already exists.');
+            sameItem = true;
+          } catch (error) {
+            if (error.code !== 'ENOENT') throw error;
+          }
         }
-        placeholder = await fs.lstat(target);
-        await fs.rename(row.path, target);
-        placeholder = null;
+        if (row.name !== row.after && sameItem) {
+          await fs.rename(row.path, target);
+        } else if (row.name !== row.after) {
+          if (current.isDirectory()) await fs.mkdir(target);
+          else {
+            const handle = await fs.open(target, 'wx');
+            await handle.close();
+          }
+          placeholder = await fs.lstat(target);
+          await fs.rename(row.path, target);
+          placeholder = null;
+        }
+        renamed = row.name !== row.after;
+      }
+      if (metadata.permissions !== null) await fs.chmod(target, metadata.permissions);
+      if (metadata.accessedMs !== null || metadata.modifiedMs !== null) {
+        const stat = await fs.stat(target);
+        await fs.utimes(target, new Date(metadata.accessedMs ?? stat.atimeMs), new Date(metadata.modifiedMs ?? stat.mtimeMs));
       }
       count += 1;
     } catch (error) {
-      errors.push({ path: row.path, message: error.message });
+      errors.push({ path: row.path, message: `${renamed ? `An output exists at "${target}"; ` : ''}${error.message}` });
       if (placeholder) {
         try {
           const current = await fs.lstat(target);
@@ -193,4 +339,4 @@ async function run(entries, rules, onProgress = () => {}) {
   return { count, total: changed.length, errors };
 }
 
-module.exports = { renameName, loadEntries, preview, run };
+module.exports = { renameName, loadEntries, expandEntries, preview, run };

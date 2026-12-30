@@ -57,7 +57,7 @@ function registerFileIpc({ windows }) {
     if (!targets.length) throw new Error('There are no items to rename.');
     const entries = await bulkRename.loadEntries(targets);
     const win = windows.openBulkRenameWindow();
-    renameSessions.set(win.webContents.id, { entries, running: false });
+    renameSessions.set(win.webContents.id, { entries, running: false, previewSequence: 0, preview: null });
     win.on('closed', () => renameSessions.delete(win.webContents.id));
   });
   const getSession = (event) => {
@@ -66,13 +66,21 @@ function registerFileIpc({ windows }) {
     return session;
   };
   ipcMain.handle('bulk-rename:entries', (event) => getSession(event).entries);
-  ipcMain.handle('bulk-rename:preview', (event, rules) => bulkRename.preview(getSession(event).entries, rules));
+  ipcMain.handle('bulk-rename:preview', async (event, rules) => {
+    const session = getSession(event);
+    const sequence = ++session.previewSequence;
+    const entries = await bulkRename.expandEntries(session.entries, rules);
+    const rows = await bulkRename.preview(entries, rules);
+    if (sequence === session.previewSequence) session.preview = { rules: JSON.stringify(rules), entries };
+    return rows;
+  });
   ipcMain.handle('bulk-rename:run', async (event, rules) => {
     const session = getSession(event);
     if (session.running) throw new Error('A rename is already in progress.');
+    if (!session.preview || session.preview.rules !== JSON.stringify(rules)) throw new Error('The rules changed. Review the latest preview before renaming.');
     session.running = true;
     try {
-      const result = await bulkRename.run(session.entries, rules, (progress) => {
+      const result = await bulkRename.run(session.preview.entries, rules, (progress) => {
         if (!event.sender.isDestroyed()) event.sender.send('bulk-rename:progress', progress);
       });
       windows.broadcast('bulk-rename:changed');
