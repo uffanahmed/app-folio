@@ -66,6 +66,9 @@ form.addEventListener('input', schedulePreview);
 form.addEventListener('change', schedulePreview);
 form.addEventListener('reset', () => setTimeout(schedulePreview, 0));
 document.getElementById('cancel').addEventListener('click', () => window.close());
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') window.close();
+});
 api.onBulkRenameProgress(({ done, total, count }) => {
   progress.max = total || 1;
   progress.value = done;
