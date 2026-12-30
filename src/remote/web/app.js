@@ -53,6 +53,7 @@ const ICON_PATHS = {
 };
 
 const state = {
+  macUser: '',
   roots: [],
   places: [],
   bookmarks: [],
@@ -1095,6 +1096,7 @@ function showLogin(message = '') {
   closePreview();
   $('app').hidden = true;
   $('login').hidden = false;
+  $('login-user').value = state.macUser;
   $('login-error').textContent = message;
   $('login-pass').focus();
   startLoginTypewriter();
@@ -2561,6 +2563,7 @@ async function boot() {
   bindEvents();
   try {
     const session = await api('/api/session');
+    state.macUser = session.username || '';
     if (session.authenticated) await enter();
     else showLogin();
   } catch (error) {

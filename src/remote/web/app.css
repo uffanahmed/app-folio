@@ -159,45 +159,106 @@ button, input { font: inherit; color: inherit; }
 }
 .login-card {
   position: relative;
-  width: min(400px, 100%);
+  width: min(840px, 100%);
   display: grid;
-  gap: 18px;
-  padding: 36px 30px 30px;
+  grid-template-columns: 1fr 1fr;
+  min-height: 480px;
+  overflow: hidden;
   border-radius: 24px;
-  border: 1px solid transparent;
-  background:
-    linear-gradient(var(--glass-strong), var(--glass-strong)) padding-box,
-    linear-gradient(135deg, var(--accent), var(--accent-2) 55%, transparent) border-box;
+  border: 1px solid var(--border);
+  background: var(--glass-strong);
   box-shadow: var(--shadow), 0 0 80px -20px var(--accent-soft);
   backdrop-filter: blur(22px) saturate(1.4);
   animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
-.login-head { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.login-form-side {
+  display: grid;
+  align-content: center;
+  gap: 18px;
+  padding: 48px 44px;
+}
+.login-head { display: grid; gap: 8px; }
 .login-title {
-  margin: 4px 0 0;
-  font-size: 26px;
+  margin: 0;
+  font-size: 32px;
   font-weight: 700;
   letter-spacing: -0.02em;
-  background: linear-gradient(90deg, var(--text), var(--accent), var(--accent-2));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--text);
 }
-/* The title types out once; the caret blinks a few times, then disappears. */
-.typed {
-  display: inline-block;
-  overflow: hidden;
-  white-space: nowrap;
-  vertical-align: bottom;
-  width: 0;
-  border-right: 3px solid var(--accent);
-  animation: typing 1.8s steps(12, end) 0.2s forwards, caret 0.8s step-end 2.1s 4 forwards;
+
+.login-mark, .brand-mark {
+  background: url('icon-512.png') center / contain no-repeat;
+  filter: drop-shadow(0 10px 18px var(--accent-soft));
+}
+.login-mark { width: 56px; height: 56px; animation: float 4s ease-in-out infinite; }
+.login-hint { margin: 0; font-size: 14px; line-height: 1.5; }
+.login-field { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+.login-field input {
+  padding: 13px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--glass);
+  color: var(--text);
+  font-size: 15px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.login-field input::placeholder { color: var(--muted); opacity: 0.7; }
+.login-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.login-field input[readonly] { cursor: default; color: var(--muted); }
+.login-actions { display: flex; justify-content: flex-end; }
+.login-submit {
+  min-width: 140px;
+  padding: 13px 36px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 12px 28px -10px var(--accent);
+  transition: filter 0.2s, transform 0.1s;
+}
+.login-submit:hover { filter: brightness(1.08); }
+.login-submit:active { transform: scale(0.98); }
+.login-submit:disabled { opacity: 0.6; cursor: progress; }
+.login-card .error { min-height: 18px; font-size: 13px; margin: 0; }
+
+/* Right-hand hero panel: a diagonal gradient edge with the welcome text. */
+.login-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: center;
+  justify-items: end;
+  gap: 14px;
+  padding: 48px 40px;
+  text-align: right;
+  color: #fff;
+  background:
+    radial-gradient(circle at 20% 25%, rgba(255, 255, 255, 0.2), transparent 42%),
+    radial-gradient(circle at 85% 85%, rgba(255, 255, 255, 0.14), transparent 45%),
+    linear-gradient(135deg, #8b2cf0 0%, #6d4bf5 45%, #2ea8e6 100%);
+  clip-path: polygon(24% 0, 100% 0, 100% 100%, 0 100%);
+}
+.login-hero .login-mark { width: 48px; height: 48px; filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.25)); }
+.login-welcome {
+  margin: 0;
+  font-size: 46px;
+  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 .login-tagline {
-  min-height: 20px;
+  min-height: 40px;
+  max-width: 270px;
   margin: 0;
-  font-size: 14px;
-  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.88);
 }
 .login-tagline::after {
   content: '';
@@ -206,33 +267,26 @@ button, input { font: inherit; color: inherit; }
   height: 1em;
   margin-left: 3px;
   vertical-align: -2px;
-  background: var(--accent);
+  background: #fff;
   animation: blink 0.9s step-end infinite;
 }
-.login-hint { margin: 0; font-size: 14px; line-height: 1.45; text-align: center; }
-.login-card .error { min-height: 18px; font-size: 13px; margin: 0; text-align: center; }
-.login-card .primary {
-  padding: 13px 16px;
-  font-size: 15px;
-  border-radius: 14px;
-  box-shadow: 0 12px 28px -10px var(--accent);
+
+@media (max-width: 680px) {
+  .login-card { grid-template-columns: 1fr; min-height: 0; }
+  .login-hero {
+    order: -1;
+    justify-items: start;
+    padding: 28px 28px 36px;
+    text-align: left;
+    clip-path: polygon(0 0, 100% 0, 100% 82%, 0 100%);
+  }
+  .login-welcome { font-size: 34px; }
+  .login-form-side { padding: 28px 26px 32px; }
 }
-.login-mark, .brand-mark {
-  width: 56px;
-  height: 56px;
-  background: url('icon-512.png') center / contain no-repeat;
-  filter: drop-shadow(0 10px 18px var(--accent-soft));
-}
-.login-mark { animation: float 4s ease-in-out infinite; }
 
 @keyframes rise {
   from { opacity: 0; transform: translateY(18px) scale(0.98); }
   to { opacity: 1; transform: none; }
-}
-@keyframes typing { to { width: 13ch; } }
-@keyframes caret {
-  0%, 100% { border-right-color: transparent; }
-  50% { border-right-color: var(--accent); }
 }
 @keyframes blink { 50% { opacity: 0; } }
 @keyframes float {
@@ -241,7 +295,6 @@ button, input { font: inherit; color: inherit; }
 }
 @media (prefers-reduced-motion: reduce) {
   .login-card, .login-mark, .login-tagline::after { animation: none; }
-  .typed { width: 12ch; border-right-color: transparent; animation: none; }
 }
 
 /* ---------- app shell ---------- */
