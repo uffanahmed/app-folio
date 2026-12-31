@@ -524,7 +524,7 @@ function createRemoteServer(deps) {
 
   async function handleApi(req, res, url) {
     if (url.pathname === '/api/session') {
-      return sendJson(res, 200, { authenticated: Boolean(sessionFromRequest(req)), username: os.userInfo().username });
+      return sendJson(res, 200, { authenticated: Boolean(sessionFromRequest(req)) });
     }
     if (url.pathname === '/api/login' && req.method === 'POST') return handleLogin(req, res);
     if (url.pathname === '/api/logout' && req.method === 'POST') {
