@@ -19,6 +19,7 @@ const SESSION_COOKIE = 'folio_session';
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const MAX_FAILED_LOGINS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000;
+const MAX_TRACKED_LOGIN_IPS = 500;
 const MAX_BODY_BYTES = 4096;
 const MAX_ACTION_BYTES = 256 * 1024;
 const MAX_TEXT_EDIT_BYTES = 1024 * 1024;
@@ -498,18 +499,23 @@ function createRemoteServer(deps) {
 
   async function handleLogin(req, res) {
     const ip = clientIp(req);
+    const now = Date.now();
     const state = failures.get(ip);
-    if (state?.lockedUntil > Date.now()) throw new HttpError(429, 'Too many attempts. Try again later.');
+    if (state?.lockedUntil > now) throw new HttpError(429, 'Too many attempts. Try again later.');
     const body = await readJson(req);
     const ok = typeof body.password === 'string' && (await deps.verifyLogin(body.password));
     if (!ok) {
-      const count = (state?.count ?? 0) + 1;
-      failures.set(ip, { count, lockedUntil: count >= MAX_FAILED_LOGINS ? Date.now() + LOCKOUT_MS : 0 });
+      // A finished lockout starts a fresh count instead of re-locking on the next typo.
+      const previous = state?.lockedUntil && state.lockedUntil <= now ? 0 : (state?.count ?? 0);
+      const count = previous + 1;
+      failures.set(ip, { count, lockedUntil: count >= MAX_FAILED_LOGINS ? now + LOCKOUT_MS : 0 });
+      if (failures.size > MAX_TRACKED_LOGIN_IPS) {
+        for (const [key, entry] of failures) if (entry.lockedUntil <= now) failures.delete(key);
+      }
       throw new HttpError(401, 'Wrong password');
     }
     failures.delete(ip);
     const token = crypto.randomBytes(32).toString('base64url');
-    const now = Date.now();
     sessions.set(token, {
       expiresAt: now + SESSION_TTL_MS,
       ip,
