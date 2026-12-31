@@ -212,6 +212,20 @@ button, input { font: inherit; color: inherit; }
   clip-path: polygon(24% 0, 100% 0, 100% 100%, 0 100%);
 }
 .login-hero .login-mark { width: 48px; height: 48px; }
+/* Faded copy of the app icon, cropped off the right edge behind the text. */
+.login-hero::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: -110px;
+  top: 50%;
+  width: 430px;
+  height: 430px;
+  transform: translateY(-50%);
+  background: url('icon-512.png') center / contain no-repeat;
+  opacity: 0.16;
+  pointer-events: none;
+}
 .login-welcome {
   margin: 0;
   font-size: 46px;
