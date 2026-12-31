@@ -910,7 +910,6 @@ function openPreview(entry) {
   state.editing = null;
   state.previewPath = entry.path;
   state.previewEntry = entry;
-  state.minimized = state.minimized.filter((item) => item.path !== entry.path);
   renderDock();
   $('preview-title').textContent = entry.name;
   $('preview-download').href = `/api/file?path=${enc(entry.path)}&download=1`;
@@ -927,11 +926,14 @@ function closePreview() {
     toast('Save or cancel your changes first', true);
     return;
   }
+  // Closing the window is the only way (besides the dock ×) to remove an open file from the dock.
+  state.minimized = state.minimized.filter((item) => item.path !== state.previewPath);
   state.editing = null;
   $('preview').hidden = true;
   $('preview-body').replaceChildren();
   state.previewPath = null;
   state.previewEntry = null;
+  renderDock();
 }
 
 // The preview is a floating window. It can be maximized to fill the browser, minimized to the dock at the bottom,
@@ -963,13 +965,16 @@ function minimizePreview() {
   $('preview-body').replaceChildren();
   state.previewPath = null;
   state.previewEntry = null;
-  state.minimized = [...state.minimized.filter((item) => item.path !== entry.path), entry];
+  state.minimized = state.minimized.some((item) => item.path === entry.path)
+    ? state.minimized.map((item) => (item.path === entry.path ? entry : item))
+    : [...state.minimized, entry];
   renderDock();
   return true;
 }
 
 // Shows a minimized file again. If another preview is open, that one goes to the dock first.
 function restoreMinimized(path) {
+  if (path === state.previewPath) return;
   const entry = state.minimized.find((item) => item.path === path);
   if (!entry) return;
   if (!$('preview').hidden && !minimizePreview()) return;
@@ -977,6 +982,11 @@ function restoreMinimized(path) {
 }
 
 function closeMinimized(path) {
+  // Closing the file that is open in the window also closes the window.
+  if (path === state.previewPath) {
+    closePreview();
+    return;
+  }
   state.minimized = state.minimized.filter((item) => item.path !== path);
   renderDock();
 }
@@ -995,7 +1005,7 @@ function renderDock() {
       onclick: () => closeMinimized(entry.path),
     });
     close.innerHTML = svg(ICON_PATHS.close);
-    return h('div', { class: 'dock-item' },
+    return h('div', { class: `dock-item${entry.path === state.previewPath ? ' is-open' : ''}` },
       h('button', {
         type: 'button',
         class: 'preview-dock-name',

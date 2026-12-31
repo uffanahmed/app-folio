@@ -757,6 +757,7 @@ button, input { font: inherit; color: inherit; }
   cursor: pointer;
 }
 .preview-dock-name:hover { background: var(--accent-soft); }
+.dock-item.is-open .preview-dock-name { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .preview-dock-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preview-dock-name .ico svg { width: 18px; height: 18px; }
 .dock-close { width: 26px; height: 26px; }
