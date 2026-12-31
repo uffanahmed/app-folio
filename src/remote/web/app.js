@@ -920,15 +920,15 @@ function openPreview(entry) {
   resetPreviewPosition();
 }
 
-function closePreview({ persist = true } = {}) {
+function closePreview({ persist = true, keepInDock = false } = {}) {
   if ($('preview').hidden) return;
   if (state.editing?.dirty) {
     toast('Save or cancel your changes first', true);
     return;
   }
-  // Closing the window is the only way (besides the dock ×) to remove an open file from the dock.
+  // Closing the window (X or Esc) removes an open file from the dock; an outside click keeps it there.
   const before = state.minimized.length;
-  state.minimized = state.minimized.filter((item) => item.path !== state.previewPath);
+  if (!keepInDock) state.minimized = state.minimized.filter((item) => item.path !== state.previewPath);
   state.editing = null;
   $('preview').hidden = true;
   $('preview-body').replaceChildren();
@@ -2838,6 +2838,8 @@ function bindEvents() {
     button.addEventListener('click', () => setView(button.dataset.view));
   });
   document.querySelectorAll('[data-close]').forEach((node) => node.addEventListener('click', closePreview));
+  // An outside click only hides the window; the file stays in the dock until it is closed there.
+  document.querySelectorAll('[data-dismiss]').forEach((node) => node.addEventListener('click', () => closePreview({ keepInDock: true })));
   document.addEventListener('keydown', onKeyDown);
 }
 
