@@ -72,6 +72,8 @@ const state = {
   focus: 0,
   previewPath: null,
   previewEntry: null,
+  // Files minimized to the dock, oldest first. Each one is reopened from the dock.
+  minimized: [],
   previewOffset: { x: 0, y: 0 },
   editing: null,
   listings: new Map(),
@@ -908,31 +910,31 @@ function openPreview(entry) {
   state.editing = null;
   state.previewPath = entry.path;
   state.previewEntry = entry;
+  state.minimized = state.minimized.filter((item) => item.path !== entry.path);
+  renderDock();
   $('preview-title').textContent = entry.name;
   $('preview-download').href = `/api/file?path=${enc(entry.path)}&download=1`;
   $('preview-edit').hidden = !(entry.kind === 'text' && entry.size <= TEXT_EDIT_BYTES);
   $('preview-body').replaceChildren(previewContent(entry));
-  $('preview-dock').hidden = true;
   $('preview').hidden = false;
   setPreviewMaximized(false);
   resetPreviewPosition();
 }
 
 function closePreview() {
-  if ($('preview').hidden && $('preview-dock').hidden) return;
+  if ($('preview').hidden) return;
   if (state.editing?.dirty) {
     toast('Save or cancel your changes first', true);
     return;
   }
   state.editing = null;
   $('preview').hidden = true;
-  $('preview-dock').hidden = true;
   $('preview-body').replaceChildren();
   state.previewPath = null;
   state.previewEntry = null;
 }
 
-// The preview is a floating window. It can be maximized to fill the browser, minimized to a bar under the footer,
+// The preview is a floating window. It can be maximized to fill the browser, minimized to the dock at the bottom,
 // resized from its corner, and dragged by its header.
 function setPreviewMaximized(on) {
   $('preview').classList.toggle('is-max', on);
@@ -946,20 +948,62 @@ function togglePreviewMaximized() {
   setPreviewMaximized(!$('preview').classList.contains('is-max'));
 }
 
+// Moves the open preview into the dock. Returns false when unsaved edits block it.
 function minimizePreview() {
   const entry = state.previewEntry;
-  if (!entry) return;
+  if (!entry) return true;
+  if (state.editing?.dirty) {
+    toast('Save or cancel your changes first', true);
+    return false;
+  }
   // Stop media so audio does not keep playing from the dock.
   $('preview-body').querySelectorAll('video, audio').forEach((media) => media.pause());
+  state.editing = null;
   $('preview').hidden = true;
-  $('preview-dock-name').replaceChildren(iconNode(entry.kind), h('span', { text: entry.name }));
-  $('preview-dock').hidden = false;
+  $('preview-body').replaceChildren();
+  state.previewPath = null;
+  state.previewEntry = null;
+  state.minimized = [...state.minimized.filter((item) => item.path !== entry.path), entry];
+  renderDock();
+  return true;
 }
 
-function restorePreview() {
-  if ($('preview-dock').hidden) return;
-  $('preview-dock').hidden = true;
-  $('preview').hidden = false;
+// Shows a minimized file again. If another preview is open, that one goes to the dock first.
+function restoreMinimized(path) {
+  const entry = state.minimized.find((item) => item.path === path);
+  if (!entry) return;
+  if (!$('preview').hidden && !minimizePreview()) return;
+  openPreview(entry);
+}
+
+function closeMinimized(path) {
+  state.minimized = state.minimized.filter((item) => item.path !== path);
+  renderDock();
+}
+
+// One button per minimized file. The dock is hidden when empty and lifts the app above it when shown.
+function renderDock() {
+  const dock = $('preview-dock');
+  dock.hidden = state.minimized.length === 0;
+  $('app').classList.toggle('has-dock', !dock.hidden);
+  dock.replaceChildren(...state.minimized.map((entry) => {
+    const close = h('button', {
+      type: 'button',
+      class: 'icon-btn dock-close',
+      title: `Close ${entry.name}`,
+      'aria-label': `Close ${entry.name}`,
+      onclick: () => closeMinimized(entry.path),
+    });
+    close.innerHTML = svg(ICON_PATHS.close);
+    return h('div', { class: 'dock-item' },
+      h('button', {
+        type: 'button',
+        class: 'preview-dock-name',
+        title: `Restore ${entry.name}`,
+        onclick: () => restoreMinimized(entry.path),
+      }, iconNode(entry.kind), h('span', { text: entry.name })),
+      close);
+  }));
 }
 
 function resetPreviewPosition() {
@@ -1137,6 +1181,8 @@ function codeLine(tokens) {
 function showLogin(message = '') {
   state.editing = null;
   closePreview();
+  state.minimized = [];
+  renderDock();
   $('app').hidden = true;
   $('login').hidden = false;
   $('login-error').textContent = message;
@@ -2601,7 +2647,6 @@ function setIcons() {
     'preview-download': 'download',
     'preview-minimize': 'minimize',
     'preview-maximize': 'maximize',
-    'preview-dock-close': 'close',
   };
   for (const [id, name] of Object.entries(named)) $(id).innerHTML = svg(ICON_PATHS[name]);
   setPreviewMaximized($('preview').classList.contains('is-max'));
@@ -2623,8 +2668,6 @@ function bindEvents() {
   $('preview-edit').addEventListener('click', () => state.previewEntry && startEdit(state.previewEntry));
   $('preview-minimize').addEventListener('click', minimizePreview);
   $('preview-maximize').addEventListener('click', togglePreviewMaximized);
-  $('preview-dock-name').addEventListener('click', restorePreview);
-  $('preview-dock-close').addEventListener('click', closePreview);
   setupPreviewWindow();
   $('btn-undo').addEventListener('click', undo);
   $('btn-trash').addEventListener('click', () => (state.trashMode ? navigate(state.path) : openTrash()));

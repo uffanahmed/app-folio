@@ -140,11 +140,6 @@
           <button id="select-done" class="btn primary" type="button">Done</button>
         </div>
       </div>
-
-      <div id="preview-dock" class="preview-dock" hidden>
-        <button id="preview-dock-name" class="preview-dock-name" type="button" title="Restore preview"></button>
-        <button id="preview-dock-close" class="icon-btn" type="button" title="Close preview" aria-label="Close preview"></button>
-      </div>
     </div>
 
     <div id="preview" class="preview" hidden>
@@ -161,6 +156,9 @@
         <div id="preview-body" class="preview-body"></div>
       </div>
     </div>
+
+    <!-- Minimized previews. Fixed at the bottom so they stay visible while another preview is open. -->
+    <div id="preview-dock" class="preview-dock" hidden></div>
 
     <input id="file-input" type="file" multiple hidden />
     <input id="folder-input" type="file" multiple webkitdirectory hidden />

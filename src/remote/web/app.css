@@ -725,30 +725,42 @@ button, input { font: inherit; color: inherit; }
 }
 .preview-head .icon-btn { cursor: pointer; }
 .preview-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 52;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px 6px 14px;
+  height: 52px;
+  padding: 0 12px;
+  overflow-x: auto;
   border-top: 1px solid var(--border);
   background: var(--glass-strong);
+  backdrop-filter: blur(12px);
 }
+.app.has-dock { padding-bottom: 52px; }
+.dock-item { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; max-width: 240px; }
 .preview-dock-name {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 4px 10px;
+  padding: 5px 10px;
   border: none;
   border-radius: 10px;
   background: var(--glass);
   color: var(--text);
   font: inherit;
+  font-size: 13px;
   cursor: pointer;
 }
 .preview-dock-name:hover { background: var(--accent-soft); }
 .preview-dock-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preview-dock-name .ico svg { width: 18px; height: 18px; }
-.preview-dock #preview-dock-close { margin-left: auto; }
+.dock-close { width: 26px; height: 26px; }
+.dock-close svg { width: 14px; height: 14px; }
 .preview-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .preview-body {
   flex: 1;
