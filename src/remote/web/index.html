@@ -14,6 +14,13 @@
   <body>
 
     <section id="login" class="login" hidden>
+      <div class="theme-picker" id="login-theme">
+        <button id="theme-trigger" class="theme-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Theme">
+          <span id="theme-label">System</span>
+          <span class="theme-caret" aria-hidden="true"></span>
+        </button>
+        <ul id="theme-menu" class="theme-menu" role="listbox" aria-label="Theme" hidden></ul>
+      </div>
       <form id="login-form" class="login-card" autocomplete="on">
         <div class="login-form-side">
           <header class="login-head">

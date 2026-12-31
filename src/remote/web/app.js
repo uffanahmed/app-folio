@@ -1063,6 +1063,7 @@ async function enter() {
   await loadBookmarks();
   await loadRecent();
   await loadSettings();
+  await applyPendingLoginTheme();
   await loadTabs();
   await load(state.tabs.items[state.tabs.active].path);
 }
@@ -1085,10 +1086,107 @@ async function loadSettings() {
 }
 
 // "system" removes the attribute so the CSS media query decides.
-function applyTheme() {
+function applyTheme(theme = state.theme) {
   const root = document.documentElement;
-  if (state.theme === 'system') delete root.dataset.theme;
-  else root.dataset.theme = state.theme;
+  if (theme === 'system') delete root.dataset.theme;
+  else root.dataset.theme = theme;
+}
+
+const LOGIN_THEME_KEY = 'folio.remote.loginTheme';
+const THEME_OPTIONS = [['system', 'System'], ['dark', 'Dark'], ['light', 'Light']];
+
+// The login page has no server settings yet, so its theme choice is kept in the browser
+// and saved to the Mac after sign-in (see applyPendingLoginTheme).
+function setupLoginTheme() {
+  const picker = $('login-theme');
+  const trigger = $('theme-trigger');
+  const menu = $('theme-menu');
+  const items = THEME_OPTIONS.map(([value, label]) => h('li', {
+    role: 'option',
+    tabindex: '-1',
+    'data-value': value,
+    'aria-selected': 'false',
+    onclick: () => choose(value),
+  }, h('span', { class: `theme-dot theme-dot-${value}`, 'aria-hidden': 'true' }),
+    h('span', { text: label }),
+    h('span', { class: 'theme-check', 'aria-hidden': 'true' })));
+  menu.replaceChildren(...items);
+
+  const sync = (value) => {
+    $('theme-label').textContent = THEME_OPTIONS.find(([v]) => v === value)?.[1] ?? 'System';
+    for (const item of items) item.setAttribute('aria-selected', String(item.dataset.value === value));
+  };
+  const open = () => {
+    menu.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    (menu.querySelector('[aria-selected="true"]') ?? items[0]).focus();
+  };
+  const close = () => {
+    menu.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+  };
+  function choose(value) {
+    localStorage.setItem(LOGIN_THEME_KEY, value);
+    applyTheme(value);
+    sync(value);
+    close();
+    trigger.focus();
+  }
+
+  trigger.addEventListener('click', () => (menu.hidden ? open() : close()));
+  picker.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !menu.hidden) {
+      event.preventDefault();
+      close();
+      trigger.focus();
+      return;
+    }
+    if (menu.hidden) {
+      if (event.target === trigger && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+        event.preventDefault();
+        open();
+      }
+      return;
+    }
+    const index = items.indexOf(document.activeElement);
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      items[(index + step + items.length) % items.length].focus();
+    } else if ((event.key === 'Enter' || event.key === ' ') && index >= 0) {
+      event.preventDefault();
+      choose(items[index].dataset.value);
+    }
+  });
+  document.addEventListener('click', (event) => {
+    if (!picker.contains(event.target)) close();
+  });
+
+  const stored = localStorage.getItem(LOGIN_THEME_KEY) || 'system';
+  applyTheme(stored);
+  sync(stored);
+}
+
+// Runs after sign-in: a theme picked on the login page becomes the Mac's saved theme.
+async function applyPendingLoginTheme() {
+  const pending = localStorage.getItem(LOGIN_THEME_KEY);
+  if (!pending) return;
+  localStorage.removeItem(LOGIN_THEME_KEY);
+  if (pending === state.theme) return;
+  try {
+    const { settings } = await post('/api/settings', {
+      view: state.view,
+      sortKey: state.sort.key,
+      sortDir: state.sort.dir,
+      showHidden: state.showHidden,
+      theme: pending,
+      groupBy: state.groupBy,
+    });
+    state.theme = settings.theme;
+    applyTheme();
+  } catch (error) {
+    toast(error.message, true);
+  }
 }
 
 // Segmented control: a row of options where the active one is highlighted. The chosen value lives in data-value.
@@ -2544,6 +2642,7 @@ function bindEvents() {
 
 async function boot() {
   bindEvents();
+  setupLoginTheme();
   try {
     const session = await api('/api/session');
     if (session.authenticated) await enter();
