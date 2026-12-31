@@ -1091,45 +1091,76 @@ function applyTheme() {
   else root.dataset.theme = state.theme;
 }
 
+// Segmented control: a row of options where the active one is highlighted. The chosen value lives in data-value.
+function segmentedControl(options, current, className = 'seg') {
+  const group = h('div', { class: className, role: 'radiogroup' });
+  const select = (value) => {
+    group.dataset.value = value;
+    for (const button of group.querySelectorAll('button')) {
+      button.setAttribute('aria-checked', String(button.dataset.value === value));
+    }
+  };
+  for (const [value, label, swatch] of options) {
+    group.append(h('button', {
+      type: 'button',
+      role: 'radio',
+      'data-value': value,
+      onclick: () => select(value),
+    }, swatch ? h('span', { class: `swatch swatch-${value}`, 'aria-hidden': 'true' }) : null, h('span', { text: label })));
+  }
+  select(current);
+  return group;
+}
+
+function prefSection(title, ...kids) {
+  return h('section', { class: 'pref-section' }, h('h3', { class: 'pref-title', text: title }), ...kids);
+}
+
+function prefField(label, control) {
+  return h('div', { class: 'pref-field' }, h('span', { class: 'pref-label', text: label }), control);
+}
+
 function openSettings() {
-  const view = h('select', { id: 'set-view' },
-    ...[['list', 'List'], ['icons', 'Icons'], ['thumbnails', 'Thumbnails'], ['columns', 'Columns'], ['gallery', 'Gallery']]
-      .map(([value, label]) => h('option', { value, text: label, selected: state.view === value })));
-  const sortKey = h('select', { id: 'set-sort' },
-    ...[['name', 'Name'], ['modified', 'Date modified'], ['size', 'Size'], ['kind', 'Kind']]
-      .map(([value, label]) => h('option', { value, text: label, selected: state.sort.key === value })));
-  const sortDir = h('select', { id: 'set-dir' },
-    h('option', { value: '1', text: 'Ascending', selected: state.sort.dir > 0 }),
-    h('option', { value: '-1', text: 'Descending', selected: state.sort.dir < 0 }));
-  const theme = h('select', { id: 'set-theme' },
-    ...[['system', 'Match system'], ['light', 'Light'], ['dark', 'Dark']]
-      .map(([value, label]) => h('option', { value, text: label, selected: state.theme === value })));
-  const groupBy = h('select', { id: 'set-group' },
-    ...[['none', 'None'], ['kind', 'Kind'], ['date', 'Date modified']]
-      .map(([value, label]) => h('option', { value, text: label, selected: state.groupBy === value })));
+  const view = segmentedControl(
+    [['list', 'List'], ['icons', 'Icons'], ['thumbnails', 'Thumbnails'], ['columns', 'Columns'], ['gallery', 'Gallery']],
+    state.view);
+  const sortKey = segmentedControl(
+    [['name', 'Name'], ['modified', 'Date modified'], ['size', 'Size'], ['kind', 'Kind']],
+    state.sort.key);
+  const sortDir = segmentedControl([['1', 'Ascending'], ['-1', 'Descending']], String(state.sort.dir));
+  const theme = segmentedControl(
+    [['system', 'System', true], ['light', 'Light', true], ['dark', 'Dark', true]],
+    state.theme, 'seg seg-cards');
+  const groupBy = segmentedControl([['none', 'None'], ['kind', 'Kind'], ['date', 'Date modified']], state.groupBy);
   const hidden = h('input', { type: 'checkbox', id: 'set-hidden', checked: state.showHidden });
   const shareBox = h('div', { class: 'share-admin' });
-  const body = h('div', { class: 'settings-form' },
-    h('label', {}, h('span', { text: 'Default view' }), view),
-    h('label', {}, h('span', { text: 'Sort by' }), sortKey),
-    h('label', {}, h('span', { text: 'Sort order' }), sortDir),
-    h('label', {}, h('span', { text: 'Group by' }), groupBy),
-    h('label', {}, h('span', { text: 'Theme' }), theme),
-    h('label', { class: 'settings-check' }, hidden, h('span', { text: 'Show hidden files' })),
-    h('p', { class: 'settings-note', text: 'Settings are saved on your Mac and apply on every device.' }),
-    shareBox);
-  const dialog = openDialog({ title: 'Settings', body, okLabel: 'Save' });
+  const body = h('div', { class: 'prefs' },
+    prefSection('Appearance', prefField('Theme', theme)),
+    prefSection('Browsing',
+      prefField('Default view', view),
+      prefField('Sort by', sortKey),
+      prefField('Sort order', sortDir),
+      prefField('Group by', groupBy)),
+    prefSection('Files',
+      h('label', { class: 'pref-toggle' },
+        h('span', { class: 'pref-text' },
+          h('strong', { text: 'Show hidden files' }),
+          h('small', { class: 'muted', text: 'Dotfiles and system files' })),
+        h('span', { class: 'switch' }, hidden, h('span', { class: 'switch-track', 'aria-hidden': 'true' })))),
+    prefSection('Sharing', shareBox),
+    h('p', { class: 'settings-note', text: 'Settings are saved on your Mac and apply on every device.' }));
+  const dialog = openDialog({ title: 'Settings', body, okLabel: 'Save', wide: true });
   renderShareAdmin(shareBox);
   dialog.then(async (ok) => {
     if (!ok) return;
     try {
       const { settings } = await post('/api/settings', {
-        view: view.value,
-        sortKey: sortKey.value,
-        sortDir: Number(sortDir.value),
+        view: view.dataset.value,
+        sortKey: sortKey.dataset.value,
+        sortDir: Number(sortDir.dataset.value),
         showHidden: hidden.checked,
-        theme: theme.value,
-        groupBy: groupBy.value,
+        theme: theme.dataset.value,
+        groupBy: groupBy.dataset.value,
       });
       state.view = settings.view;
       state.sort = { key: settings.sortKey, dir: settings.sortDir };
@@ -1345,13 +1376,14 @@ function onKeyDown(event) {
 /* ---------- dialogs and menus ---------- */
 
 let dialogDone = null;
-function openDialog({ title, body, okLabel = 'OK', danger = false, cancel = true }) {
+function openDialog({ title, body, okLabel = 'OK', danger = false, cancel = true, wide = false }) {
   if (dialogDone) dialogDone(false);
   $('dialog-title').textContent = title;
   $('dialog-body').replaceChildren(typeof body === 'string' ? h('p', { text: body }) : body);
   $('dialog-ok').textContent = okLabel;
   $('dialog-ok').classList.toggle('danger', danger);
   $('dialog-cancel').hidden = !cancel;
+  $('dialog').querySelector('.dialog-card').classList.toggle('wide', wide);
   $('dialog').hidden = false;
   $('dialog-ok').focus();
   return new Promise((resolve) => {
