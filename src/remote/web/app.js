@@ -1,4 +1,5 @@
 import { filesFromDrop, filesFromInput, uploadFiles } from './uploads.js';
+import { highlightLines, languageFor } from './highlight.js';
 
 const $ = (id) => document.getElementById(id);
 const enc = encodeURIComponent;
@@ -50,6 +51,9 @@ const ICON_PATHS = {
   undo: ['M9 14L4 9l5-5', 'M4 9h10.5a5.5 5.5 0 0 1 0 11H11'],
   link: ['M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1', 'M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1'],
   archive: ['M3 4h18v4H3z', 'M5 8v12h14V8', 'M10 12h4'],
+  maximize: ['M4 9V4h5', 'M20 9V4h-5', 'M4 15v5h5', 'M20 15v5h-5'],
+  restore: ['M9 4v5H4', 'M15 4v5h5', 'M9 20v-5H4', 'M15 20v-5h5'],
+  minimize: ['M5 12h14'],
 };
 
 const state = {
@@ -68,6 +72,7 @@ const state = {
   focus: 0,
   previewPath: null,
   previewEntry: null,
+  previewOffset: { x: 0, y: 0 },
   editing: null,
   listings: new Map(),
   selected: new Set(),
@@ -907,20 +912,83 @@ function openPreview(entry) {
   $('preview-download').href = `/api/file?path=${enc(entry.path)}&download=1`;
   $('preview-edit').hidden = !(entry.kind === 'text' && entry.size <= TEXT_EDIT_BYTES);
   $('preview-body').replaceChildren(previewContent(entry));
+  $('preview-dock').hidden = true;
   $('preview').hidden = false;
+  setPreviewMaximized(false);
+  resetPreviewPosition();
 }
 
 function closePreview() {
-  if ($('preview').hidden) return;
+  if ($('preview').hidden && $('preview-dock').hidden) return;
   if (state.editing?.dirty) {
     toast('Save or cancel your changes first', true);
     return;
   }
   state.editing = null;
   $('preview').hidden = true;
+  $('preview-dock').hidden = true;
   $('preview-body').replaceChildren();
   state.previewPath = null;
   state.previewEntry = null;
+}
+
+// The preview is a floating window. It can be maximized to fill the browser, minimized to a bar under the footer,
+// resized from its corner, and dragged by its header.
+function setPreviewMaximized(on) {
+  $('preview').classList.toggle('is-max', on);
+  const button = $('preview-maximize');
+  button.innerHTML = svg(ICON_PATHS[on ? 'restore' : 'maximize']);
+  button.title = on ? 'Restore size' : 'Maximize';
+  button.setAttribute('aria-label', button.title);
+}
+
+function togglePreviewMaximized() {
+  setPreviewMaximized(!$('preview').classList.contains('is-max'));
+}
+
+function minimizePreview() {
+  const entry = state.previewEntry;
+  if (!entry) return;
+  // Stop media so audio does not keep playing from the dock.
+  $('preview-body').querySelectorAll('video, audio').forEach((media) => media.pause());
+  $('preview').hidden = true;
+  $('preview-dock-name').replaceChildren(iconNode(entry.kind), h('span', { text: entry.name }));
+  $('preview-dock').hidden = false;
+}
+
+function restorePreview() {
+  if ($('preview-dock').hidden) return;
+  $('preview-dock').hidden = true;
+  $('preview').hidden = false;
+}
+
+function resetPreviewPosition() {
+  state.previewOffset = { x: 0, y: 0 };
+  $('preview').querySelector('.preview-card').style.translate = '';
+}
+
+function setupPreviewWindow() {
+  const card = $('preview').querySelector('.preview-card');
+  const head = card.querySelector('.preview-head');
+  let drag = null;
+  head.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || event.target.closest('button, a') || $('preview').classList.contains('is-max')) return;
+    drag = { x: event.clientX, y: event.clientY, left: state.previewOffset.x, top: state.previewOffset.y };
+    head.setPointerCapture(event.pointerId);
+  });
+  head.addEventListener('pointermove', (event) => {
+    if (!drag) return;
+    state.previewOffset = { x: drag.left + event.clientX - drag.x, y: drag.top + event.clientY - drag.y };
+    card.style.translate = `${state.previewOffset.x}px ${state.previewOffset.y}px`;
+  });
+  const endDrag = () => {
+    drag = null;
+  };
+  head.addEventListener('pointerup', endDrag);
+  head.addEventListener('pointercancel', endDrag);
+  head.addEventListener('dblclick', (event) => {
+    if (!event.target.closest('button, a')) togglePreviewMaximized();
+  });
 }
 
 // Opens the text editor in the preview. Saving reloads the preview so it shows what is on disk.
@@ -997,7 +1065,9 @@ function stepPreview(delta) {
 
 function previewContent(entry) {
   const src = `/api/file?path=${enc(entry.path)}`;
-  switch (entry.kind) {
+  // Code files are listed as plain files, but they still preview as text with syntax colours.
+  const kind = entry.kind === 'file' && languageFor(entry.name) ? 'text' : entry.kind;
+  switch (kind) {
     case 'image':
       return h('img', { class: 'media', src, alt: entry.name });
     case 'video':
@@ -1038,10 +1108,21 @@ async function loadText(entry, pre) {
     const text = await res.text();
     const total = Number(res.headers.get('Content-Range')?.split('/')[1] ?? 0);
     const note = total > TEXT_PREVIEW_BYTES ? `\n\n— showing the first ${formatBytes(TEXT_PREVIEW_BYTES)} —` : '';
-    pre.textContent = text + note;
+    const language = languageFor(entry.name);
+    if (language) {
+      pre.classList.add('code');
+      pre.replaceChildren(...highlightLines(text, language).map(codeLine), note);
+    } else {
+      pre.textContent = text + note;
+    }
   } catch (error) {
     if (pre.isConnected) pre.textContent = error.message;
   }
+}
+
+// One numbered line of highlighted code. Tokens with no type are plain text.
+function codeLine(tokens) {
+  return h('span', { class: 'code-line' }, ...tokens.map((token) => (token.type ? h('span', { class: `tok-${token.type}`, text: token.text }) : token.text)));
 }
 
 /* ---------- auth ---------- */
@@ -2511,8 +2592,12 @@ function setIcons() {
     'preview-close': 'close',
     'preview-edit': 'edit',
     'preview-download': 'download',
+    'preview-minimize': 'minimize',
+    'preview-maximize': 'maximize',
+    'preview-dock-close': 'close',
   };
   for (const [id, name] of Object.entries(named)) $(id).innerHTML = svg(ICON_PATHS[name]);
+  setPreviewMaximized($('preview').classList.contains('is-max'));
   document.querySelectorAll('[data-view]').forEach((button) => {
     button.innerHTML = svg(ICON_PATHS[button.dataset.view]);
   });
@@ -2529,6 +2614,11 @@ function bindEvents() {
   });
   $('btn-newfolder').addEventListener('click', createFolder);
   $('preview-edit').addEventListener('click', () => state.previewEntry && startEdit(state.previewEntry));
+  $('preview-minimize').addEventListener('click', minimizePreview);
+  $('preview-maximize').addEventListener('click', togglePreviewMaximized);
+  $('preview-dock-name').addEventListener('click', restorePreview);
+  $('preview-dock-close').addEventListener('click', closePreview);
+  setupPreviewWindow();
   $('btn-undo').addEventListener('click', undo);
   $('btn-trash').addEventListener('click', () => (state.trashMode ? navigate(state.path) : openTrash()));
   $('btn-hidden').addEventListener('click', toggleHidden);

@@ -13,6 +13,12 @@
   --danger: #ff6b7a;
   --radius: 14px;
   --shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
+  --code-com: #6f819e;
+  --code-str: #a6e3a1;
+  --code-num: #f9b37a;
+  --code-kw: #7cb8ff;
+  --code-fn: #8ae0ff;
+  --code-var: #dce8fb;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
 }
 
@@ -28,6 +34,12 @@
   --accent-2: #4d5ae8;
   --accent-soft: rgba(40, 130, 246, 0.14);
   --shadow: 0 18px 48px rgba(30, 70, 140, 0.18);
+  --code-com: #7b8aa3;
+  --code-str: #1f8a4c;
+  --code-num: #b35b00;
+  --code-kw: #2656c9;
+  --code-fn: #0b7a94;
+  --code-var: #0e1a33;
 }
 
 /* Without a saved choice the page follows the system; the app sets data-theme when the user picks one. */
@@ -44,6 +56,12 @@
     --accent-2: #4d5ae8;
     --accent-soft: rgba(40, 130, 246, 0.14);
     --shadow: 0 18px 48px rgba(30, 70, 140, 0.18);
+    --code-com: #7b8aa3;
+    --code-str: #1f8a4c;
+    --code-num: #b35b00;
+    --code-kw: #2656c9;
+    --code-fn: #0b7a94;
+    --code-var: #0e1a33;
   }
 }
 
@@ -678,7 +696,22 @@ button, input { font: inherit; color: inherit; }
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   overflow: hidden;
+  /* Dragging moves the card with `translate`, which the entrance animation does not fill. */
+  resize: both;
+  min-width: 360px;
+  min-height: 260px;
+  max-width: 100%;
+  max-height: 100%;
   animation: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.preview.is-max { padding: 0; }
+.preview.is-max .preview-card {
+  width: 100% !important;
+  height: 100% !important;
+  translate: none !important;
+  border-radius: 0;
+  border: none;
+  resize: none;
 }
 .preview-head {
   display: flex;
@@ -686,7 +719,36 @@ button, input { font: inherit; color: inherit; }
   gap: 6px;
   padding: 8px 10px 8px 16px;
   border-bottom: 1px solid var(--border);
+  cursor: move;
+  user-select: none;
+  touch-action: none;
 }
+.preview-head .icon-btn { cursor: pointer; }
+.preview-dock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--glass-strong);
+}
+.preview-dock-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 10px;
+  background: var(--glass);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.preview-dock-name:hover { background: var(--accent-soft); }
+.preview-dock-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preview-dock-name .ico svg { width: 18px; height: 18px; }
+.preview-dock #preview-dock-close { margin-left: auto; }
 .preview-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .preview-body {
   flex: 1;
@@ -710,6 +772,30 @@ button, input { font: inherit; color: inherit; }
   border-radius: 10px;
   background: var(--glass);
 }
+.text.code { white-space: pre; tab-size: 4; word-break: normal; counter-reset: line; }
+.code-line {
+  display: block;
+  position: relative;
+  min-height: 1.5em;
+  padding-left: 3.4em;
+}
+.code-line::before {
+  counter-increment: line;
+  content: counter(line);
+  position: absolute;
+  left: 0;
+  width: 2.6em;
+  text-align: right;
+  color: var(--muted);
+  opacity: 0.6;
+  user-select: none;
+}
+.tok-com { color: var(--code-com); font-style: italic; }
+.tok-str { color: var(--code-str); }
+.tok-num { color: var(--code-num); }
+.tok-kw { color: var(--code-kw); font-weight: 600; }
+.tok-fn { color: var(--code-fn); }
+.tok-var { color: var(--code-var); }
 .audio-wrap { display: grid; justify-items: center; gap: 18px; }
 .audio-wrap .ico svg { width: 96px; height: 96px; }
 .nopreview { display: grid; justify-items: center; gap: 14px; color: var(--muted); }
