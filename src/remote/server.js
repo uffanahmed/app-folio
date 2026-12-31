@@ -110,6 +110,54 @@ function createRemoteServer(deps) {
     return match ? match[1] : null;
   };
 
+  // Groups history entries by sign-in. A hash is stored instead of the token, so the log can't be used to sign in.
+  const sessionKey = (token) => crypto.createHash('sha256').update(token).digest('hex').slice(0, 12);
+
+  // `who` is a session (with key) or, for failed sign-ins, just the client's ip and device.
+  const recordActivity = (who, action, detail = '') => {
+    if (!deps.recordActivity) return;
+    deps.recordActivity({
+      action,
+      detail,
+      at: Date.now(),
+      sessionKey: who?.key ?? null,
+      ip: who?.ip ?? null,
+      device: who?.device ?? null,
+    });
+  };
+
+  const joinList = (value) => (Array.isArray(value) ? value : [value]).filter(Boolean).join(', ');
+
+  // Maps authenticated API requests to readable history entries. Browsing noise (thumbnails, info, polling) returns null.
+  const ACTIVITY_BY_ROUTE = {
+    'GET /api/list': (body, q) => ({ action: 'Opened folder', detail: q.get('path') }),
+    'GET /api/search': (body, q) => ({ action: 'Searched', detail: `"${q.get('q') ?? ''}" in ${q.get('path') ?? ''}` }),
+    'GET /api/file': (body, q) => ({ action: q.get('download') === '1' ? 'Downloaded file' : 'Opened file', detail: q.get('path') }),
+    'GET /api/zip': (body, q) => ({ action: 'Downloaded folder as ZIP', detail: q.get('path') }),
+    'POST /api/upload': (body, q) => ({ action: 'Uploaded file', detail: `${q.get('name') ?? ''} to ${q.get('dir') ?? ''}` }),
+    'POST /api/transfer': (body) => ({ action: body.op === 'cut' ? 'Moved' : 'Copied', detail: `${joinList(body.sources)} to ${body.dest ?? ''}` }),
+    'POST /api/trash': (body) => ({ action: 'Moved to Trash', detail: joinList(body.paths) }),
+    'POST /api/mkdir': (body) => ({ action: 'Created folder', detail: `${body.dir ?? ''}/${body.name ?? ''}` }),
+    'POST /api/create-file': (body) => ({ action: 'Created file', detail: `${body.dir ?? ''}/${body.name ?? ''}` }),
+    'POST /api/write': (body) => ({ action: 'Edited file', detail: body.path }),
+    'POST /api/rename': (body) => ({ action: 'Renamed', detail: `${body.path ?? ''} to ${body.name ?? ''}` }),
+    'POST /api/duplicate': (body) => ({ action: 'Duplicated', detail: joinList(body.paths ?? body.path) }),
+    'POST /api/archive': (body) => ({ action: 'Archived', detail: joinList(body.paths ?? body.path) }),
+    'POST /api/extract': (body) => ({ action: 'Extracted archive', detail: joinList(body.paths ?? body.path) }),
+    'POST /api/undo': () => ({ action: 'Undid last action', detail: '' }),
+    'POST /api/trash/restore': () => ({ action: 'Restored from Trash', detail: '' }),
+    'POST /api/trash/delete': () => ({ action: 'Deleted permanently', detail: '' }),
+    'POST /api/shares': (body) => ({ action: 'Created share link', detail: body.path ?? '' }),
+    'POST /api/shares/revoke': () => ({ action: 'Revoked share link', detail: '' }),
+    'POST /api/bookmarks': () => ({ action: 'Updated bookmarks', detail: '' }),
+    'POST /api/settings': () => ({ action: 'Changed settings', detail: '' }),
+  };
+
+  const describeActivity = (req, url) => {
+    const describe = ACTIVITY_BY_ROUTE[`${req.method} ${url.pathname}`];
+    return describe ? describe(req.parsedBody ?? {}, url.searchParams) : null;
+  };
+
   const isBlocked = (req) => {
     const device = deviceFromRequest(req);
     return Boolean(device) && deps.getBlockedDevices().includes(device);
@@ -130,7 +178,10 @@ function createRemoteServer(deps) {
       });
       req.on('end', () => {
         try {
-          resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
+          const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+          // Kept so the activity log can describe the action after the handler has run.
+          req.parsedBody = parsed;
+          resolve(parsed);
         } catch {
           reject(new HttpError(400, 'Invalid JSON'));
         }
@@ -523,18 +574,22 @@ function createRemoteServer(deps) {
       if (failures.size > MAX_TRACKED_LOGIN_IPS) {
         for (const [key, entry] of failures) if (entry.lockedUntil <= now) failures.delete(key);
       }
+      recordActivity({ ip, device: deviceFromRequest(req) }, 'Failed sign-in');
       throw new HttpError(401, 'Wrong password');
     }
     failures.delete(ip);
     const token = crypto.randomBytes(32).toString('base64url');
     const device = deviceFromRequest(req) ?? crypto.randomBytes(16).toString('base64url');
-    sessions.set(token, {
+    const session = {
+      key: sessionKey(token),
       expiresAt: now + SESSION_TTL_MS,
       device,
       ip,
       userAgent: String(req.headers['user-agent'] ?? '').slice(0, 300),
       lastSeen: now,
-    });
+    };
+    sessions.set(token, session);
+    recordActivity(session, 'Signed in');
     sendJson(res, 200, { ok: true }, {
       'Set-Cookie': [
         `${SESSION_COOKIE}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL_MS / 1000}`,
@@ -551,12 +606,22 @@ function createRemoteServer(deps) {
     if (url.pathname === '/api/login' && req.method === 'POST') return handleLogin(req, res);
     if (url.pathname === '/api/logout' && req.method === 'POST') {
       const token = sessionFromRequest(req);
-      if (token) sessions.delete(token);
+      if (token) {
+        recordActivity(sessions.get(token), 'Signed out');
+        sessions.delete(token);
+      }
       deps.onDevicesChanged?.();
       return sendJson(res, 200, { ok: true }, { 'Set-Cookie': `${SESSION_COOKIE}=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0` });
     }
 
-    if (!sessionFromRequest(req)) throw new HttpError(401, 'Sign in required');
+    const token = sessionFromRequest(req);
+    if (!token) throw new HttpError(401, 'Sign in required');
+    const session = sessions.get(token);
+    // Read after the handler runs, when the parsed body is available. Failed requests are not recorded.
+    res.once('finish', () => {
+      const activity = describeActivity(req, url);
+      if (activity && res.statusCode < 400) recordActivity(session, activity.action, activity.detail);
+    });
 
     // Browsers can't send this header cross-site without a CORS preflight, which this server never allows.
     if (req.method === 'POST' && req.headers['x-folio-request'] !== '1') throw new HttpError(403, 'Missing request header');

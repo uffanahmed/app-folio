@@ -7,6 +7,7 @@ const { createRemoteServer } = require('../remote/server');
 const { createFolioTrash } = require('../remote/folio-trash');
 const { createThumbnailService } = require('../remote/thumbnails');
 const { ensureCertificate } = require('../remote/tls');
+const { createActivityLog } = require('../remote/activity-log');
 const credentials = require('../remote/credentials');
 
 const UNLOCK_WINDOW_MS = 5 * 60 * 1000;
@@ -43,10 +44,25 @@ async function normalizeScope(scope) {
 function createRemoteService({ userDataDir, windows }) {
   const store = createRemoteStore(path.join(userDataDir, 'remote-access.json'));
   const thumbnails = createThumbnailService(path.join(userDataDir, 'remote-thumbnails'));
+  const activity = createActivityLog(path.join(userDataDir, 'remote-activity.json'));
+
+  // Browsing can trigger many entries in a second, so the window gets at most one update per second.
+  let historyTimer = null;
+  const notifyHistory = () => {
+    if (historyTimer) return;
+    historyTimer = setTimeout(() => {
+      historyTimer = null;
+      windows?.broadcast('remote:history-changed', activity.list());
+    }, 1000);
+  };
 
   const server = createRemoteServer({
     webDir: WEB_DIR,
     thumbnails,
+    recordActivity: (entry) => {
+      activity.add(entry);
+      notifyHistory();
+    },
     getScope: () => store.get().scope,
     verifyLogin: async (password) => {
       const config = store.get();
@@ -181,6 +197,19 @@ function createRemoteService({ userDataDir, windows }) {
       notify();
       return status();
     },
+
+    async clearHistory() {
+      // Same Mac admin check as enabling Remote Access, so only an admin can erase the audit trail.
+      if (!(await confirmWithMacAuthentication('Folio needs your Mac password to clear Remote Access history.'))) {
+        throw new Error('Mac authentication was cancelled or failed.');
+      }
+      activity.clear();
+      activity.add({ action: 'History cleared', detail: '', at: Date.now(), sessionKey: null, ip: null, device: null });
+      notifyHistory();
+      return activity.list();
+    },
+
+    history: () => activity.list(),
 
     shutdown: () => server.stop(),
   };

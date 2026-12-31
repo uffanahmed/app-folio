@@ -87,6 +87,20 @@
         <p class="hint">Every browser that has signed in appears here. Block a device to sign it out and stop it from opening Folio until you unblock it.</p>
         <ul class="folder-list" id="device-list" aria-label="Connected devices"></ul>
       </section>
+
+      <section class="card" id="card-history">
+        <div class="row between">
+          <h2>5. Activity history</h2>
+          <span class="status-text" id="history-count" role="status"></span>
+        </div>
+        <p class="hint">What browsers did while connected: sign-ins, opened folders, uploads, moves and deletes. Each sign-in is grouped with its address.</p>
+        <div class="row between">
+          <span class="status-text error" id="history-error" role="alert"></span>
+          <button type="button" class="btn" id="btn-clear-history">Clear history</button>
+        </div>
+        <p class="hint">Clearing asks for your Mac admin password.</p>
+        <ul class="folder-list history-list" id="history-list" aria-label="Activity history"></ul>
+      </section>
     </main>
     <script type="module" src="js/remote.js"></script>
   </body>

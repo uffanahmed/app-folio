@@ -388,6 +388,39 @@
   flex-shrink: 0;
 }
 
+.history-list {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.history-session {
+  margin-top: 10px;
+  padding: 4px 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.2));
+}
+
+.history-entry {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 2px 6px 12px;
+  min-width: 0;
+}
+
+.history-entry strong,
+.history-entry small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-entry small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .icon-btn {
   display: grid;
   place-items: center;

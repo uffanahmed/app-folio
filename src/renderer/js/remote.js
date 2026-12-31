@@ -22,9 +22,14 @@ const els = {
   addFolder: $('btn-add-folder'),
   deviceList: $('device-list'),
   devicesCount: $('devices-count'),
+  historyList: $('history-list'),
+  historyCount: $('history-count'),
+  clearHistory: $('btn-clear-history'),
+  historyError: $('history-error'),
 };
 
 let state = null;
+let activityEntries = [];
 
 const folderName = (folderPath) => folderPath.split('/').filter(Boolean).pop() || folderPath;
 
@@ -199,6 +204,57 @@ const renderDevices = () => {
   }
 };
 
+const renderHistory = () => {
+  els.historyCount.textContent = activityEntries.length === 1 ? '1 entry' : `${activityEntries.length} entries`;
+  els.clearHistory.disabled = activityEntries.length === 0;
+  els.historyList.replaceChildren();
+  if (!activityEntries.length) {
+    const empty = document.createElement('li');
+    empty.className = 'empty';
+    empty.textContent = 'No activity yet. Sign-ins and actions in the browser appear here.';
+    els.historyList.append(empty);
+    return;
+  }
+
+  // Entries are newest first, so each session's entries form a run that gets one header.
+  let currentKey;
+  for (const entry of activityEntries) {
+    const key = entry.sessionKey ?? 'none';
+    if (key !== currentKey) {
+      currentKey = key;
+      const header = document.createElement('li');
+      header.className = 'history-session';
+      header.textContent = entry.sessionKey
+        ? `${entry.ip || 'Unknown address'} · ${entry.device ? 'Browser ' + entry.device.slice(0, 6) : 'Browser'}`
+        : 'System';
+      els.historyList.append(header);
+    }
+    const item = document.createElement('li');
+    item.className = 'history-entry';
+    const action = document.createElement('strong');
+    action.textContent = entry.action;
+    const detail = document.createElement('small');
+    const when = new Date(entry.at).toLocaleString();
+    detail.textContent = entry.detail ? `${entry.detail} · ${when}` : when;
+    item.append(action, detail);
+    els.historyList.append(item);
+  }
+};
+
+const clearHistoryLog = async () => {
+  showText(els.historyError, '');
+  els.clearHistory.disabled = true;
+  try {
+    activityEntries = await api.clearRemoteHistory();
+    renderHistory();
+  } catch (error) {
+    showText(els.historyError, error.message, true);
+    renderHistory();
+  }
+};
+
+els.clearHistory.addEventListener('click', clearHistoryLog);
+
 const render = () => {
   if (!state) return;
   const hasCredentials = state.configured;
@@ -287,6 +343,11 @@ api.onRemoteChanged((next) => {
   render();
 });
 
+api.onRemoteHistoryChanged((next) => {
+  activityEntries = next;
+  renderHistory();
+});
+
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') window.close();
 });
@@ -316,7 +377,9 @@ const init = async () => {
     applyAppearance(settings, colors.schemes);
   });
   state = await api.remoteStatus();
+  activityEntries = await api.remoteHistory();
   render();
+  renderHistory();
 };
 
 init();

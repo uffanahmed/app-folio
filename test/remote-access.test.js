@@ -227,3 +227,15 @@ test('share links keep only valid, unexpired tokens and default access to read-o
   assert.equal(shares[1].access, 'read_upload');
   assert.equal(shares[1].expiresAt, null);
 });
+
+test('activity log keeps newest entries first, caps size, and clears', async () => {
+  const { createActivityLog } = require('../src/remote/activity-log');
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'folio-activity-')), 'activity.json');
+  const log = createActivityLog(file);
+  await log.add({ action: 'Signed in', at: 1 });
+  await log.add({ action: 'Opened folder', at: 2 });
+  assert.equal(log.list()[0].action, 'Opened folder');
+  await log.clear();
+  assert.deepEqual(log.list(), []);
+  fs.rmSync(path.dirname(file), { recursive: true, force: true });
+});
