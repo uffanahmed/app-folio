@@ -735,11 +735,15 @@ button, input { font: inherit; color: inherit; }
   gap: 8px;
   height: 52px;
   padding: 0 12px;
-  overflow-x: auto;
+  overflow: hidden;
   border-top: 1px solid var(--border);
   background: var(--glass-strong);
   backdrop-filter: blur(12px);
 }
+.dock-list { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; overflow-x: auto; }
+.dock-close-all { flex: none; display: flex; align-items: center; gap: 6px; padding: 5px 10px; border: none; border-radius: 10px; background: var(--glass); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.dock-close-all:hover { background: var(--accent-soft); }
+.dock-close-all svg { width: 14px; height: 14px; }
 .app.has-dock { padding-bottom: 52px; }
 .dock-item { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; max-width: 240px; }
 .preview-dock-name {

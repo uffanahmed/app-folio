@@ -991,12 +991,25 @@ function closeMinimized(path) {
   renderDock();
 }
 
-// One button per minimized file. The dock is hidden when empty and lifts the app above it when shown.
+function closeAllMinimized() {
+  // Closing the open window is only needed when its file is one of the dock chips.
+  if (state.minimized.some((item) => item.path === state.previewPath)) {
+    if (state.editing?.dirty) {
+      toast('Save or cancel your changes first', true);
+      return;
+    }
+    closePreview();
+  }
+  state.minimized = [];
+  renderDock();
+}
+
+// One chip per minimized file, plus a close-all button. The dock is hidden when empty and lifts the app above it when shown.
 function renderDock() {
   const dock = $('preview-dock');
   dock.hidden = state.minimized.length === 0;
   $('app').classList.toggle('has-dock', !dock.hidden);
-  dock.replaceChildren(...state.minimized.map((entry) => {
+  const chips = state.minimized.map((entry) => {
     const close = h('button', {
       type: 'button',
       class: 'icon-btn dock-close',
@@ -1013,7 +1026,16 @@ function renderDock() {
         onclick: () => restoreMinimized(entry.path),
       }, iconNode(entry.kind), h('span', { text: entry.name })),
       close);
-  }));
+  });
+  const icon = h('span');
+  icon.innerHTML = svg(ICON_PATHS.close);
+  const closeAll = h('button', {
+    type: 'button',
+    class: 'dock-close-all',
+    title: 'Close all minimized files',
+    onclick: closeAllMinimized,
+  }, icon, h('span', { text: 'Close all' }));
+  dock.replaceChildren(h('div', { class: 'dock-list' }, ...chips), closeAll);
 }
 
 function resetPreviewPosition() {
