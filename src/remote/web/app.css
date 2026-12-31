@@ -129,10 +129,26 @@ button, input { font: inherit; color: inherit; }
   display: grid;
   place-items: center;
   padding: 24px;
+  overflow: hidden;
+  isolation: isolate;
+}
+/* Rotated, faded app icon behind the login card; shifted left by half its own width. */
+.login::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 50%;
+  width: 200vmin;
+  height: 200vmin;
+  background: url('login-art-2048.png') center / contain no-repeat;
+  opacity: 0.2;
+  transform: translate(-50%, -50%) translateX(-50%) rotate(45deg);
+  pointer-events: none;
 }
 .login-card {
   position: relative;
-  width: min(840px, 100%);
+  width: min(900px, 100%);
   display: grid;
   grid-template-columns: 1fr 1fr;
   min-height: 480px;
@@ -158,16 +174,21 @@ button, input { font: inherit; color: inherit; }
   color: var(--text);
 }
 
-.login-mark, .brand-mark {
-  background: url('icon-512.png') center / contain no-repeat;
+.brand-mark {
+  background: url('icon-1024.png') center / contain no-repeat;
   filter: drop-shadow(0 10px 18px var(--accent-soft));
 }
-.login-mark { width: 56px; height: 56px; filter: none; }
+.login-mark {
+  background: url('login-art-2048.png') center / contain no-repeat;
+  width: 56px;
+  height: 56px;
+  filter: none;
+}
 .login-hint { margin: 0; font-size: 14px; line-height: 1.5; }
 .login-field { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
 .login-field input {
   padding: 13px 16px;
-  border-radius: 12px;
+  border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--glass);
   color: var(--text);
@@ -210,8 +231,9 @@ button, input { font: inherit; color: inherit; }
   color: #fff;
   background: linear-gradient(160deg, #0a84ff 0%, #5e5ce6 100%);
   clip-path: polygon(24% 0, 100% 0, 100% 100%, 0 100%);
+  min-width: 500px;
 }
-.login-hero .login-mark { width: 48px; height: 48px; }
+.login-hero .login-mark { width: 90px; height: 90px; }
 /* Faded copy of the app icon, cropped off the right edge behind the text. */
 .login-hero::before {
   content: '';
@@ -222,7 +244,7 @@ button, input { font: inherit; color: inherit; }
   width: 430px;
   height: 430px;
   transform: translateY(-50%);
-  background: url('icon-512.png') center / contain no-repeat;
+  background: url('login-art-2048.png') center / contain no-repeat;
   opacity: 0.16;
   pointer-events: none;
 }
@@ -234,15 +256,18 @@ button, input { font: inherit; color: inherit; }
   letter-spacing: -0.02em;
 }
 .login-tagline {
-  max-width: 280px;
+  max-width: 360px;
   margin: 0;
-  font-size: 14px;
+  font-size: 17px;
   line-height: 1.55;
   color: rgba(255, 255, 255, 0.9);
+  font-weight: bold;
+  border-top: 1px solid #40a2fb;
+  padding-top: 20px;
 }
 .login-points {
   display: grid;
-  gap: 10px;
+  gap: 5px;
   margin: 20px 0 0;
   padding: 0;
   list-style: none;
@@ -254,7 +279,7 @@ button, input { font: inherit; color: inherit; }
   padding-left: 22px;
 }
 .login-points li::before {
-  content: '';
+  /* content: ''; */
   position: absolute;
   left: 2px;
   top: 6px;
@@ -269,7 +294,7 @@ button, input { font: inherit; color: inherit; }
   .login-hero {
     order: -1;
     justify-items: start;
-    padding: 28px 28px 36px;
+    padding: 20px 28px 36px;
     text-align: left;
     clip-path: polygon(0 0, 100% 0, 100% 82%, 0 100%);
   }
