@@ -297,7 +297,7 @@ const render = () => {
   els.enabledLabel.textContent = state.enabled ? 'On' : 'Off';
   els.hero.classList.toggle('needs-credentials', !hasCredentials);
   els.enableHint.textContent = hasCredentials
-    ? 'Starting the server asks for your Mac password.'
+    ? 'Starting the server asks for Touch ID or your Mac password.'
     : 'Save a password first.';
   els.hero.classList.toggle('on', state.enabled);
   els.statusText.textContent = state.enabled

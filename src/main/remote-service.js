@@ -2,6 +2,7 @@ const fsp = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
+const { systemPreferences } = require('electron');
 const { createRemoteStore, normalizeBlockedDevices, normalizeBookmarks, normalizeRecent, normalizeSettings, normalizeShares, normalizeTabs } = require('../remote/remote-store');
 const { createRemoteServer } = require('../remote/server');
 const { createFolioTrash } = require('../remote/folio-trash');
@@ -14,12 +15,25 @@ const UNLOCK_WINDOW_MS = 5 * 60 * 1000;
 
 const WEB_DIR = path.join(__dirname, '..', 'remote', 'web');
 
-// Asks macOS for an administrator password. Cancelling or a non-admin account makes osascript fail.
-function confirmWithMacAuthentication(prompt = 'Folio needs your Mac password to turn on Remote Access.') {
+function askMacPassword(prompt) {
   const script = `do shell script "true" with administrator privileges with prompt "${prompt}"`;
   return new Promise((resolve) => {
     execFile('osascript', ['-e', script], { timeout: 120000 }, (error) => resolve(!error));
   });
+}
+
+// Uses Touch ID when this Mac has it set up. If Touch ID is cancelled, locked out or unavailable, falls back to the password prompt.
+// Touch ID only confirms the person at the keyboard, so admin-only actions pass { biometric: false } to keep the password prompt.
+async function confirmWithMacAuthentication(prompt = 'Folio needs your Mac password to turn on Remote Access.', { biometric = true } = {}) {
+  if (biometric && process.platform === 'darwin' && systemPreferences.canPromptTouchID()) {
+    try {
+      await systemPreferences.promptTouchID(prompt);
+      return true;
+    } catch {
+      // Fall through to the password prompt.
+    }
+  }
+  return askMacPassword(prompt);
 }
 
 function lanAddresses() {
@@ -200,7 +214,7 @@ function createRemoteService({ userDataDir, windows }) {
 
     async clearHistory() {
       // Same Mac admin check as enabling Remote Access, so only an admin can erase the audit trail.
-      if (!(await confirmWithMacAuthentication('Folio needs your Mac password to clear Remote Access history.'))) {
+      if (!(await confirmWithMacAuthentication('Folio needs your Mac password to clear Remote Access history.', { biometric: false }))) {
         throw new Error('Mac authentication was cancelled or failed.');
       }
       activity.clear();
