@@ -1121,7 +1121,7 @@ function previewContent(entry) {
     case 'pdf':
       return h('iframe', { class: 'frame', src, title: entry.name });
     case 'text': {
-      const pre = h('pre', { class: 'text', text: 'Loading…' });
+      const pre = h('pre', { class: 'preview-text', text: 'Loading…' });
       loadText(entry, pre);
       return pre;
     }
