@@ -1,12 +1,27 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
+// Plain-text formats, including source code, config and shell scripts. They preview as text and can be edited.
+const TEXT_EXTENSIONS = `txt md markdown mdx rst adoc log csv tsv json json5 jsonc yml yaml toml ini cfg conf config env properties props
+xml plist gradle lock diff patch srt vtt js mjs cjs jsx ts tsx css scss sass less html htm vue svelte astro
+php phtml py pyw rb pl pm lua go rs java kt kts scala groovy swift m mm h hpp hh c cc cpp cxx cs fs vb dart r jl ex exs erl hrl hs clj
+sql graphql gql proto tf tfvars hcl sh bash zsh fish ps1 bat cmd psm1 command tool asm s mk cmake make bazel bzl zig nim
+gitignore gitattributes gitmodules dockerignore editorconfig npmrc nvmrc prettierrc eslintrc babelrc http rest`.split(/\s+/);
+
+// Dotfiles and tool files that have no extension (for example `.env` or `Dockerfile`).
+const TEXT_NAMES = new Set([
+  '.env', '.gitignore', '.gitattributes', '.gitmodules', '.dockerignore', '.editorconfig', '.npmrc', '.nvmrc', '.prettierrc',
+  '.eslintrc', '.babelrc', '.bashrc', '.zshrc', '.profile', '.bash_profile', '.zprofile', '.vimrc',
+  'dockerfile', 'makefile', 'gemfile', 'rakefile', 'procfile', 'podfile', 'jenkinsfile', 'vagrantfile', 'brewfile',
+  'license', 'readme', 'changelog', 'codeowners',
+]);
+
 const KIND_BY_EXTENSION = {
   jpg: 'image', jpeg: 'image', png: 'image', gif: 'image', webp: 'image', heic: 'image', bmp: 'image', tif: 'image', tiff: 'image', svg: 'image',
   mp4: 'video', mov: 'video', m4v: 'video', webm: 'video', mkv: 'video', avi: 'video',
   mp3: 'audio', m4a: 'audio', wav: 'audio', aac: 'audio', flac: 'audio', ogg: 'audio',
   pdf: 'pdf',
-  txt: 'text', md: 'text', json: 'text', log: 'text', csv: 'text', js: 'text', ts: 'text', css: 'text', html: 'text',
+  ...Object.fromEntries(TEXT_EXTENSIONS.map((extension) => [extension, 'text'])),
 };
 
 const MIME_BY_EXTENSION = {
@@ -14,14 +29,21 @@ const MIME_BY_EXTENSION = {
   heic: 'image/heic', tif: 'image/tiff', tiff: 'image/tiff',
   mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska',
   mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', aac: 'audio/aac', flac: 'audio/flac', ogg: 'audio/ogg',
-  pdf: 'application/pdf', txt: 'text/plain; charset=utf-8', md: 'text/plain; charset=utf-8', json: 'application/json',
-  log: 'text/plain; charset=utf-8', csv: 'text/plain; charset=utf-8', js: 'text/plain; charset=utf-8', ts: 'text/plain; charset=utf-8',
-  css: 'text/plain; charset=utf-8', html: 'text/plain; charset=utf-8',
+  pdf: 'application/pdf',
+  ...Object.fromEntries(TEXT_EXTENSIONS.map((extension) => [extension, 'text/plain; charset=utf-8'])),
+  json: 'application/json', json5: 'application/json', jsonc: 'application/json',
 };
 
 const extensionOf = (name) => path.extname(name).slice(1).toLowerCase();
-const kindOf = (name, isDirectory) => (isDirectory ? 'folder' : KIND_BY_EXTENSION[extensionOf(name)] ?? 'file');
-const mimeOf = (name) => MIME_BY_EXTENSION[extensionOf(name)] ?? 'application/octet-stream';
+const isTextName = (name) => {
+  const lower = name.toLowerCase();
+  return TEXT_NAMES.has(lower) || lower.startsWith('.env.') || lower.startsWith('dockerfile.') || lower.startsWith('makefile.');
+};
+const kindOf = (name, isDirectory) => {
+  if (isDirectory) return 'folder';
+  return KIND_BY_EXTENSION[extensionOf(name)] ?? (isTextName(name) ? 'text' : 'file');
+};
+const mimeOf = (name) => MIME_BY_EXTENSION[extensionOf(name)] ?? (isTextName(name) ? 'text/plain; charset=utf-8' : 'application/octet-stream');
 
 async function describeDirent(dirPath, dirent) {
   const full = path.join(dirPath, dirent.name);

@@ -1065,8 +1065,8 @@ function stepPreview(delta) {
 
 function previewContent(entry) {
   const src = `/api/file?path=${enc(entry.path)}`;
-  // Code files are listed as plain files, but they still preview as text with syntax colours.
-  const kind = entry.kind === 'file' && languageFor(entry.name) ? 'text' : entry.kind;
+  // Files without a known type are tried as text. Binary content falls back to the download panel in loadText.
+  const kind = entry.kind === 'file' ? 'text' : entry.kind;
   switch (kind) {
     case 'image':
       return h('img', { class: 'media', src, alt: entry.name });
@@ -1082,11 +1082,15 @@ function previewContent(entry) {
       return pre;
     }
     default:
-      return h('div', { class: 'nopreview' },
-        iconNode(entry.kind),
-        h('p', { text: 'Preview is not available. Please download this file to preview it.' }),
-        h('a', { class: 'btn primary', href: `${src}&download=1`, text: 'Download' }));
+      return unavailablePreview(entry);
   }
+}
+
+function unavailablePreview(entry) {
+  return h('div', { class: 'nopreview' },
+    iconNode(entry.kind),
+    h('p', { text: 'Preview is not available. Please download this file to preview it.' }),
+    h('a', { class: 'btn primary', href: `/api/file?path=${enc(entry.path)}&download=1`, text: 'Download' }));
 }
 
 async function loadText(entry, pre) {
@@ -1106,15 +1110,18 @@ async function loadText(entry, pre) {
     }
     if (!res.ok) throw new Error('Could not load this file.');
     const text = await res.text();
+    if (text.includes('\u0000')) {
+      pre.replaceWith(unavailablePreview(entry));
+      return;
+    }
     const total = Number(res.headers.get('Content-Range')?.split('/')[1] ?? 0);
     const note = total > TEXT_PREVIEW_BYTES ? `\n\n— showing the first ${formatBytes(TEXT_PREVIEW_BYTES)} —` : '';
+    // Every text file gets numbered lines. Known languages also get syntax colours.
     const language = languageFor(entry.name);
-    if (language) {
-      pre.classList.add('code');
-      pre.replaceChildren(...highlightLines(text, language).map(codeLine), note);
-    } else {
-      pre.textContent = text + note;
-    }
+    const source = text.replace(/\r\n?/g, '\n');
+    const lines = language ? highlightLines(source, language) : source.split('\n').map((line) => [{ text: line }]);
+    pre.classList.add('code');
+    pre.replaceChildren(...lines.map(codeLine), note);
   } catch (error) {
     if (pre.isConnected) pre.textContent = error.message;
   }
