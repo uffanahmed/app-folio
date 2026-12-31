@@ -6,12 +6,12 @@ const path = require('node:path');
 const { hashPassword, verifyPassword, isValidPassword } = require('../src/remote/credentials');
 const { isPathAllowed } = require('../src/remote/access-rules');
 const { parseRange } = require('../src/remote/browse');
-const { createRemoteStore, normalizeBlockedIps } = require('../src/remote/remote-store');
+const { createRemoteStore, normalizeBlockedDevices } = require('../src/remote/remote-store');
 
-test('blocked IPs are trimmed, deduplicated, and reject junk', () => {
+test('blocked device ids are trimmed, deduplicated, and reject IPs and junk', () => {
   assert.deepEqual(
-    normalizeBlockedIps([' 192.168.1.20 ', '192.168.1.20', '::1', 'not an ip!', '', 42]),
-    ['192.168.1.20', '::1']
+    normalizeBlockedDevices([' abcDEF_123-xyzABC456 ', 'abcDEF_123-xyzABC456', '192.168.1.20', 'not an id!', '', 42]),
+    ['abcDEF_123-xyzABC456']
   );
 });
 

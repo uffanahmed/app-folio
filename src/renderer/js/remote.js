@@ -174,7 +174,7 @@ const renderDevices = () => {
     const meta = document.createElement('small');
     const status = device.blocked ? 'Blocked' : device.sessions > 0 ? 'Connected' : 'Signed out';
     const seen = device.lastSeen ? ` · last seen ${timeAgo(device.lastSeen)}` : '';
-    meta.textContent = `${device.ip} · ${status}${seen}`;
+    meta.textContent = `${device.ip || 'Not connected'} · ${status}${seen}`;
     info.append(name, meta);
 
     const action = document.createElement('button');
@@ -185,8 +185,8 @@ const renderDevices = () => {
       action.disabled = true;
       try {
         state = device.blocked
-          ? await api.unblockRemoteDevice(device.ip)
-          : await api.blockRemoteDevice(device.ip);
+          ? await api.unblockRemoteDevice(device.id)
+          : await api.blockRemoteDevice(device.id);
         render();
       } catch (error) {
         showText(els.enableError, error.message, true);

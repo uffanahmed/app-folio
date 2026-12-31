@@ -2,7 +2,7 @@ const fsp = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
-const { createRemoteStore, normalizeBlockedIps, normalizeBookmarks, normalizeRecent, normalizeSettings, normalizeShares, normalizeTabs } = require('../remote/remote-store');
+const { createRemoteStore, normalizeBlockedDevices, normalizeBookmarks, normalizeRecent, normalizeSettings, normalizeShares, normalizeTabs } = require('../remote/remote-store');
 const { createRemoteServer } = require('../remote/server');
 const { createFolioTrash } = require('../remote/folio-trash');
 const { createThumbnailService } = require('../remote/thumbnails');
@@ -90,11 +90,11 @@ function createRemoteService({ userDataDir, windows }) {
       store.update({ recent: [] });
       return [];
     },
-    getBlockedIps: () => store.get().blockedIps,
-    setBlockedIps: (list) => {
-      const blockedIps = normalizeBlockedIps(list);
-      store.update({ blockedIps });
-      return blockedIps;
+    getBlockedDevices: () => store.get().blockedDevices,
+    setBlockedDevices: (list) => {
+      const blockedDevices = normalizeBlockedDevices(list);
+      store.update({ blockedDevices });
+      return blockedDevices;
     },
     onDevicesChanged: () => notify(),
   });
@@ -124,15 +124,15 @@ function createRemoteService({ userDataDir, windows }) {
   return {
     status,
 
-    async blockDevice(ip) {
-      const [clean] = normalizeBlockedIps([ip]);
-      if (!clean) throw new Error('Unknown device address.');
-      server.blockIp(clean);
+    async blockDevice(id) {
+      const [clean] = normalizeBlockedDevices([id]);
+      if (!clean) throw new Error('Unknown device.');
+      server.blockDevice(clean);
       return status();
     },
 
-    unblockDevice(ip) {
-      server.unblockIp(ip);
+    unblockDevice(id) {
+      server.unblockDevice(id);
       return status();
     },
 

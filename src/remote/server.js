@@ -16,6 +16,9 @@ const UNDO_LIMIT = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const SESSION_COOKIE = 'folio_session';
+// Long-lived random id per browser. Blocks are keyed on it, not on the IP address.
+const DEVICE_COOKIE = 'folio_device';
+const DEVICE_TTL_S = 365 * 24 * 60 * 60;
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const MAX_FAILED_LOGINS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000;
@@ -74,8 +77,8 @@ const normalizeIp = (address) => (address ?? 'unknown').replace(/^::ffff:/, '');
 //   trash           { list, find, add, restore, purge } from folio-trash.js
 //   getShares       () => share link records (see normalizeShares)
 //   setShares       (list) => normalized list
-//   getBlockedIps   () => string[] of blocked client addresses
-//   setBlockedIps   (list) => normalized list
+//   getBlockedDevices () => string[] of blocked device ids (see deviceFromRequest)
+//   setBlockedDevices (list) => normalized list
 //   onDevicesChanged () => void, called when sessions or blocks change
 function createRemoteServer(deps) {
   const sessions = new Map(); // token -> { expiresAt, ip, userAgent, lastSeen }
@@ -102,7 +105,15 @@ function createRemoteServer(deps) {
     return match[1];
   };
 
-  const isBlocked = (ip) => deps.getBlockedIps().includes(ip);
+  const deviceFromRequest = (req) => {
+    const match = new RegExp(`(?:^|;\\s*)${DEVICE_COOKIE}=([A-Za-z0-9_-]{16,64})`).exec(req.headers.cookie ?? '');
+    return match ? match[1] : null;
+  };
+
+  const isBlocked = (req) => {
+    const device = deviceFromRequest(req);
+    return Boolean(device) && deps.getBlockedDevices().includes(device);
+  };
 
   const readJson = (req, limit = MAX_BODY_BYTES) =>
     new Promise((resolve, reject) => {
@@ -516,14 +527,19 @@ function createRemoteServer(deps) {
     }
     failures.delete(ip);
     const token = crypto.randomBytes(32).toString('base64url');
+    const device = deviceFromRequest(req) ?? crypto.randomBytes(16).toString('base64url');
     sessions.set(token, {
       expiresAt: now + SESSION_TTL_MS,
+      device,
       ip,
       userAgent: String(req.headers['user-agent'] ?? '').slice(0, 300),
       lastSeen: now,
     });
     sendJson(res, 200, { ok: true }, {
-      'Set-Cookie': `${SESSION_COOKIE}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL_MS / 1000}`,
+      'Set-Cookie': [
+        `${SESSION_COOKIE}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL_MS / 1000}`,
+        `${DEVICE_COOKIE}=${device}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${DEVICE_TTL_S}`,
+      ],
     });
     deps.onDevicesChanged?.();
   }
@@ -743,7 +759,7 @@ function createRemoteServer(deps) {
   async function handleRequest(req, res) {
     const url = new URL(req.url, 'https://folio.local');
     try {
-      if (isBlocked(clientIp(req))) throw new HttpError(403, 'This device has been blocked. Ask the Mac owner to unblock it.');
+      if (isBlocked(req)) throw new HttpError(403, 'This device has been blocked. Ask the Mac owner to unblock it.');
       if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
       if (url.pathname.startsWith('/s/')) return await handleShareRequest(req, res, url);
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Method not allowed');
@@ -802,42 +818,44 @@ function createRemoteServer(deps) {
     isRunning: () => Boolean(server),
     info: () => info,
     activeSessions: () => sessions.size,
-    // One entry per device (IP). Blocked devices stay listed even when they have no open session.
+    // One entry per device id. Blocked devices stay listed even when they have no open session.
     devices() {
-      const byIp = new Map();
+      const byId = new Map();
       for (const session of sessions.values()) {
-        const entry = byIp.get(session.ip) ?? { ip: session.ip, sessions: 0, lastSeen: 0, userAgent: '' };
+        const entry = byId.get(session.device) ?? { id: session.device, ip: null, sessions: 0, lastSeen: 0, userAgent: '' };
         entry.sessions += 1;
         if (session.lastSeen >= entry.lastSeen) {
           entry.lastSeen = session.lastSeen;
           entry.userAgent = session.userAgent;
+          entry.ip = session.ip;
         }
-        byIp.set(session.ip, entry);
+        byId.set(session.device, entry);
       }
-      const blocked = new Set(deps.getBlockedIps());
-      for (const ip of blocked) {
-        if (!byIp.has(ip)) byIp.set(ip, { ip, sessions: 0, lastSeen: 0, userAgent: '' });
+      const blocked = new Set(deps.getBlockedDevices());
+      for (const id of blocked) {
+        if (!byId.has(id)) byId.set(id, { id, ip: null, sessions: 0, lastSeen: 0, userAgent: '' });
       }
-      return [...byIp.values()]
+      return [...byId.values()]
         .map((entry) => ({
+          id: entry.id,
           ip: entry.ip,
           label: entry.userAgent ? describeClient(entry.userAgent) : 'Unknown device',
           sessions: entry.sessions,
           lastSeen: entry.lastSeen || null,
-          blocked: blocked.has(entry.ip),
+          blocked: blocked.has(entry.id),
         }))
         .sort((a, b) => Number(b.sessions > 0) - Number(a.sessions > 0) || (b.lastSeen ?? 0) - (a.lastSeen ?? 0));
     },
-    blockIp(ip) {
-      const blocked = deps.getBlockedIps();
-      if (!blocked.includes(ip)) deps.setBlockedIps([...blocked, ip]);
+    blockDevice(id) {
+      const blocked = deps.getBlockedDevices();
+      if (!blocked.includes(id)) deps.setBlockedDevices([...blocked, id]);
       for (const [token, session] of sessions) {
-        if (session.ip === ip) sessions.delete(token);
+        if (session.device === id) sessions.delete(token);
       }
       deps.onDevicesChanged?.();
     },
-    unblockIp(ip) {
-      deps.setBlockedIps(deps.getBlockedIps().filter((entry) => entry !== ip));
+    unblockDevice(id) {
+      deps.setBlockedDevices(deps.getBlockedDevices().filter((entry) => entry !== id));
       deps.onDevicesChanged?.();
     },
   };

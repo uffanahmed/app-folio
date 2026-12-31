@@ -24,20 +24,20 @@ const defaults = () => ({
   settings: normalizeSettings({}),
   tabs: normalizeTabs({}),
   shares: [],
-  blockedIps: [],
+  blockedDevices: [],
 });
 
-const MAX_BLOCKED_IPS = 500;
+const MAX_BLOCKED_DEVICES = 500;
 
-// Blocked device addresses. Only plain IPv4/IPv6 text is kept, so a bad entry can't break request checks.
-function normalizeBlockedIps(list) {
+// Blocked device ids (random cookie values). IP addresses are not accepted: several devices can share one IP, so they'd block innocent devices.
+function normalizeBlockedDevices(list) {
   const result = [];
   for (const item of Array.isArray(list) ? list : []) {
-    if (result.length >= MAX_BLOCKED_IPS) break;
+    if (result.length >= MAX_BLOCKED_DEVICES) break;
     if (typeof item !== 'string') continue;
-    const ip = item.trim();
-    if (!/^[0-9a-fA-F:.]{3,45}$/.test(ip) || result.includes(ip)) continue;
-    result.push(ip);
+    const id = item.trim();
+    if (!/^[A-Za-z0-9_-]{16,64}$/.test(id) || result.includes(id)) continue;
+    result.push(id);
   }
   return result;
 }
@@ -180,4 +180,4 @@ function createRemoteStore(file) {
   };
 }
 
-module.exports = { createRemoteStore, MAX_SHARE_DAYS, MAX_SHARES, normalizeBlockedIps, normalizeBookmarks, normalizeRecent, normalizeSettings, normalizeShares, normalizeTabs, PRESET_FOLDERS };
+module.exports = { createRemoteStore, MAX_SHARE_DAYS, MAX_SHARES, normalizeBlockedDevices, normalizeBookmarks, normalizeRecent, normalizeSettings, normalizeShares, normalizeTabs, PRESET_FOLDERS };
