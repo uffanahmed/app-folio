@@ -99,6 +99,20 @@ test('web tabs keep absolute folders, always keep one tab, and clamp the active 
   assert.equal(normalizeTabs({ items: many, active: 0 }).items.length, 12);
 });
 
+test('minimized files keep only unique absolute paths with a safe kind and name', () => {
+  const { normalizeMinimized } = require('../src/remote/remote-store');
+  assert.deepEqual(normalizeMinimized([
+    { path: '/Users/me/Notes/a.md', name: 'a.md', kind: 'text', isDirectory: false, size: 9 },
+    { path: '/Users/me/Notes/a.md', name: 'duplicate', kind: 'text' },
+    { path: 'relative/file.txt', name: 'nope' },
+    { path: '/Users/me/Movies', name: '  ', kind: '<script>', isDirectory: true },
+    null,
+  ]), [
+    { path: '/Users/me/Notes/a.md', name: 'a.md', kind: 'text', isDirectory: false },
+    { path: '/Users/me/Movies', name: 'Movies', kind: 'file', isDirectory: true },
+  ]);
+});
+
 test('bookmarks keep only unique absolute paths with a readable name', () => {
   const { normalizeBookmarks } = require('../src/remote/remote-store');
   assert.deepEqual(normalizeBookmarks([

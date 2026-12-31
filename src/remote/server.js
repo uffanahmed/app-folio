@@ -150,6 +150,7 @@ function createRemoteServer(deps) {
     'POST /api/shares': (body) => ({ action: 'Created share link', detail: body.path ?? '' }),
     'POST /api/shares/revoke': () => ({ action: 'Revoked share link', detail: '' }),
     'POST /api/bookmarks': () => ({ action: 'Updated bookmarks', detail: '' }),
+    'POST /api/minimized': () => ({ action: 'Updated minimized files', detail: '' }),
     'POST /api/settings': () => ({ action: 'Changed settings', detail: '' }),
   };
 
@@ -644,6 +645,13 @@ function createRemoteServer(deps) {
       if (!Array.isArray(body.bookmarks)) throw new HttpError(400, 'Bookmarks must be a list');
       return sendJson(res, 200, { bookmarks: deps.setBookmarks(body.bookmarks) });
     }
+
+    if (req.method === 'POST' && url.pathname === '/api/minimized') {
+      const body = await readJson(req, MAX_ACTION_BYTES);
+      if (!Array.isArray(body.minimized)) throw new HttpError(400, 'Minimized files must be a list');
+      return sendJson(res, 200, { minimized: deps.setMinimized(body.minimized) });
+    }
+    if (url.pathname === '/api/minimized') return sendJson(res, 200, { minimized: deps.getMinimized() });
 
     if (url.pathname === '/api/bookmarks') return sendJson(res, 200, { bookmarks: deps.getBookmarks() });
     if (req.method === 'POST' && url.pathname === '/api/settings') {

@@ -3,7 +3,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 const { systemPreferences } = require('electron');
-const { createRemoteStore, normalizeBlockedDevices, normalizeBookmarks, normalizeRecent, normalizeSettings, normalizeShares, normalizeTabs } = require('../remote/remote-store');
+const { createRemoteStore, normalizeBlockedDevices, normalizeBookmarks, normalizeMinimized, normalizeRecent, normalizeSettings, normalizeShares, normalizeTabs } = require('../remote/remote-store');
 const { createRemoteServer } = require('../remote/server');
 const { createFolioTrash } = require('../remote/folio-trash');
 const { createThumbnailService } = require('../remote/thumbnails');
@@ -119,6 +119,12 @@ function createRemoteService({ userDataDir, windows }) {
     clearRecent: () => {
       store.update({ recent: [] });
       return [];
+    },
+    getMinimized: () => store.get().minimized,
+    setMinimized: (list) => {
+      const minimized = normalizeMinimized(list);
+      store.update({ minimized });
+      return minimized;
     },
     getBlockedDevices: () => store.get().blockedDevices,
     setBlockedDevices: (list) => {

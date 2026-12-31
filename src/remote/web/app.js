@@ -920,13 +920,14 @@ function openPreview(entry) {
   resetPreviewPosition();
 }
 
-function closePreview() {
+function closePreview({ persist = true } = {}) {
   if ($('preview').hidden) return;
   if (state.editing?.dirty) {
     toast('Save or cancel your changes first', true);
     return;
   }
   // Closing the window is the only way (besides the dock ×) to remove an open file from the dock.
+  const before = state.minimized.length;
   state.minimized = state.minimized.filter((item) => item.path !== state.previewPath);
   state.editing = null;
   $('preview').hidden = true;
@@ -934,6 +935,7 @@ function closePreview() {
   state.previewPath = null;
   state.previewEntry = null;
   renderDock();
+  if (persist && state.minimized.length !== before) persistMinimized();
 }
 
 // The preview is a floating window. It can be maximized to fill the browser, minimized to the dock at the bottom,
@@ -969,6 +971,7 @@ function minimizePreview() {
     ? state.minimized.map((item) => (item.path === entry.path ? entry : item))
     : [...state.minimized, entry];
   renderDock();
+  persistMinimized();
   return true;
 }
 
@@ -989,6 +992,7 @@ function closeMinimized(path) {
   }
   state.minimized = state.minimized.filter((item) => item.path !== path);
   renderDock();
+  persistMinimized();
 }
 
 function closeAllMinimized() {
@@ -998,9 +1002,32 @@ function closeAllMinimized() {
       toast('Save or cancel your changes first', true);
       return;
     }
-    closePreview();
+    closePreview({ persist: false });
   }
   state.minimized = [];
+  renderDock();
+  persistMinimized();
+}
+
+// The dock list is stored on the Mac, so it survives sign-out and shows in any signed-in browser.
+async function persistMinimized() {
+  try {
+    await api('/api/minimized', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Folio-Request': '1' },
+      body: JSON.stringify({ minimized: state.minimized }),
+    });
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+async function loadMinimized() {
+  try {
+    state.minimized = (await api('/api/minimized')).minimized;
+  } catch (error) {
+    toast(error.message, true);
+  }
   renderDock();
 }
 
@@ -1212,8 +1239,9 @@ function codeLine(tokens) {
 
 function showLogin(message = '') {
   state.editing = null;
-  closePreview();
+  // Cleared before closePreview so signing out does not overwrite the saved dock on the Mac.
   state.minimized = [];
+  closePreview({ persist: false });
   renderDock();
   $('app').hidden = true;
   $('login').hidden = false;
@@ -1227,6 +1255,7 @@ async function enter() {
   state.history = [];
   state.forward = [];
   await loadBookmarks();
+  await loadMinimized();
   await loadRecent();
   await loadSettings();
   await applyPendingLoginTheme();

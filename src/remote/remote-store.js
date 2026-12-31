@@ -21,6 +21,7 @@ const defaults = () => ({
   scope: { fullDisk: false, folders: defaultFolders() },
   bookmarks: [],
   recent: [],
+  minimized: [],
   settings: normalizeSettings({}),
   tabs: normalizeTabs({}),
   shares: [],
@@ -109,6 +110,7 @@ function normalizeSettings(input) {
 
 const MAX_BOOKMARKS = 200;
 const MAX_RECENT = 15;
+const MAX_MINIMIZED = 50;
 const MAX_PATH_LENGTH = 4096;
 
 // Recently opened items, newest first. Kept on the Mac so every signed-in browser shows the same list.
@@ -137,6 +139,22 @@ function normalizeBookmarks(list) {
     seen.add(item.path);
     const name = typeof item.name === 'string' ? item.name.trim().slice(0, 255) : '';
     result.push({ path: item.path, name: name || path.basename(item.path) || item.path });
+  }
+  return result;
+}
+
+// Files minimized to the preview dock, oldest first. Kept on the Mac so the dock comes back in any signed-in browser.
+function normalizeMinimized(list) {
+  const result = [];
+  const seen = new Set();
+  for (const item of Array.isArray(list) ? list : []) {
+    if (result.length >= MAX_MINIMIZED) break;
+    if (typeof item?.path !== 'string' || !path.isAbsolute(item.path)) continue;
+    if (item.path.length > MAX_PATH_LENGTH || item.path.includes('\0') || seen.has(item.path)) continue;
+    seen.add(item.path);
+    const name = typeof item.name === 'string' ? item.name.trim().slice(0, 255) : '';
+    const kind = typeof item.kind === 'string' && /^[a-z]{1,20}$/.test(item.kind) ? item.kind : 'file';
+    result.push({ path: item.path, name: name || path.basename(item.path) || item.path, kind, isDirectory: item.isDirectory === true });
   }
   return result;
 }
@@ -180,4 +198,4 @@ function createRemoteStore(file) {
   };
 }
 
-module.exports = { createRemoteStore, MAX_SHARE_DAYS, MAX_SHARES, normalizeBlockedDevices, normalizeBookmarks, normalizeRecent, normalizeSettings, normalizeShares, normalizeTabs, PRESET_FOLDERS };
+module.exports = { createRemoteStore, MAX_SHARE_DAYS, MAX_SHARES, normalizeBlockedDevices, normalizeBookmarks, normalizeMinimized, normalizeRecent, normalizeSettings, normalizeShares, normalizeTabs, PRESET_FOLDERS };
