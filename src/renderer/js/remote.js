@@ -16,7 +16,11 @@ const els = {
   enableHint: $('enable-hint'),
   enableError: $('enable-error'),
   urls: $('remote-urls'),
-  cardEnable: $('card-enable'),
+  hero: $('hero'),
+  statusDot: $('status-dot'),
+  statusText: $('status-text'),
+  tabs: [...document.querySelectorAll('.tab')],
+  devicesBadge: $('devices-badge'),
   fullDisk: $('scope-full-disk'),
   folderList: $('folder-list'),
   addFolder: $('btn-add-folder'),
@@ -158,6 +162,8 @@ const renderDevices = () => {
   const devices = state.devices ?? [];
   const connected = devices.filter((device) => device.sessions > 0).length;
   els.devicesCount.textContent = connected === 1 ? '1 connected' : `${connected} connected`;
+  els.devicesBadge.textContent = String(connected);
+  els.devicesBadge.hidden = connected === 0;
   els.deviceList.replaceChildren();
   if (!devices.length) {
     const empty = document.createElement('li');
@@ -255,6 +261,28 @@ const clearHistoryLog = async () => {
 
 els.clearHistory.addEventListener('click', clearHistoryLog);
 
+const showTab = (name) => {
+  for (const tab of els.tabs) {
+    const selected = tab.dataset.tab === name;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    document.getElementById(`panel-${tab.dataset.tab}`).hidden = !selected;
+  }
+};
+
+els.tabs.forEach((tab) => {
+  tab.addEventListener('click', () => showTab(tab.dataset.tab));
+});
+
+// Arrow keys move between tabs, as in the native segmented control.
+document.querySelector('.tabs').addEventListener('keydown', (event) => {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  const index = els.tabs.findIndex((tab) => tab.getAttribute('aria-selected') === 'true');
+  const next = els.tabs[(index + (event.key === 'ArrowRight' ? 1 : els.tabs.length - 1)) % els.tabs.length];
+  next.focus();
+  showTab(next.dataset.tab);
+});
+
 const render = () => {
   if (!state) return;
   const hasCredentials = state.configured;
@@ -267,11 +295,14 @@ const render = () => {
   els.lockBadge.hidden = !locked;
   els.enabled.checked = state.enabled;
   els.enabledLabel.textContent = state.enabled ? 'On' : 'Off';
-  els.cardEnable.classList.toggle('needs-credentials', !hasCredentials);
+  els.hero.classList.toggle('needs-credentials', !hasCredentials);
   els.enableHint.textContent = hasCredentials
     ? 'Starting the server asks for your Mac password.'
     : 'Save a password first.';
-  els.cardEnable.classList.toggle('on', state.enabled);
+  els.hero.classList.toggle('on', state.enabled);
+  els.statusText.textContent = state.enabled
+    ? `Sharing on port ${state.port} · ${state.urls.length} ${state.urls.length === 1 ? 'address' : 'addresses'}`
+    : 'Off · Not reachable from other devices';
   els.fullDisk.checked = state.scope.fullDisk;
   els.folderList.classList.toggle('dimmed', state.scope.fullDisk);
   renderFolders();
@@ -378,6 +409,8 @@ const init = async () => {
   });
   state = await api.remoteStatus();
   activityEntries = await api.remoteHistory();
+  // First-time users start on the password step; returning users land on connected devices.
+  showTab(state.configured ? 'devices' : 'access');
   render();
   renderHistory();
 };

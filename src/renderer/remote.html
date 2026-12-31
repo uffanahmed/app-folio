@@ -12,20 +12,58 @@
   </head>
   <body>
     <main class="remote">
-      <header class="remote-head">
-        <span class="remote-head-icon" data-icon="cloud"></span>
-        <div>
-          <h1>Remote Access</h1>
-          <p class="lead">Browse your Mac's files from any device on the same network.</p>
+      <header class="hero" id="hero">
+        <div class="hero-main">
+          <span class="hero-icon" data-icon="cloud"></span>
+          <div class="hero-text">
+            <h1>Remote Access</h1>
+            <p class="status-line">
+              <span class="status-dot" id="status-dot" aria-hidden="true"></span>
+              <span id="status-text" role="status">Off</span>
+            </p>
+          </div>
         </div>
+        <label class="switch">
+          <input id="remote-enabled" type="checkbox" aria-describedby="enable-hint" />
+          <span class="slider" aria-hidden="true"></span>
+          <span class="switch-label" id="remote-enabled-label">Off</span>
+        </label>
       </header>
 
-      <section class="card" id="card-credentials">
-        <div class="row between">
-          <h2>1. Access password</h2>
+      <div class="notice" role="note">
+        <span class="notice-icon" data-icon="alert"></span>
+        <p>
+          <strong>Trusted networks only.</strong> Anyone with the password can read and change files in the shared locations.
+        </p>
+      </div>
+      <p class="hint" id="enable-hint">Starting the server asks for your Mac password.</p>
+      <p class="status-text error" id="enable-error" role="alert" hidden></p>
+      <div class="urls" id="remote-urls" hidden></div>
+
+      <nav class="tabs" role="tablist" aria-label="Remote Access sections">
+        <button type="button" class="tab" role="tab" id="tab-access" data-tab="access" aria-controls="panel-access" aria-selected="true">
+          Password
+        </button>
+        <button type="button" class="tab" role="tab" id="tab-locations" data-tab="locations" aria-controls="panel-locations" aria-selected="false">
+          Locations
+        </button>
+        <button type="button" class="tab" role="tab" id="tab-devices" data-tab="devices" aria-controls="panel-devices" aria-selected="false">
+          Devices
+          <span class="tab-badge" id="devices-badge" hidden></span>
+        </button>
+        <button type="button" class="tab" role="tab" id="tab-activity" data-tab="activity" aria-controls="panel-activity" aria-selected="false">
+          Activity
+        </button>
+      </nav>
+
+      <section class="panel" role="tabpanel" id="panel-access" aria-labelledby="tab-access">
+        <div class="panel-head">
+          <div>
+            <h2>Access password</h2>
+            <p class="hint">One password protects the browser login. Once saved it stays locked; unlock with your Mac password to change it.</p>
+          </div>
           <span class="lock-badge" id="lock-badge" data-icon="lock" hidden></span>
         </div>
-        <p class="hint">One password protects the browser login. Anyone who knows it can open the folders you allow. Once saved it stays locked; unlock with your Mac password to change it.</p>
         <form id="credentials-form" autocomplete="off" class="stack">
           <label class="field">
             <span>Password <em>(min 8 characters)</em></span>
@@ -39,31 +77,13 @@
         </form>
       </section>
 
-      <section class="card danger" id="card-enable">
-        <div class="warning" role="alert">
-          <span class="warning-icon" data-icon="alert"></span>
-          <p>
-            <strong>Security warning.</strong> Anyone with this password can read, download and change every
-            file inside the folders you allow below, from any device on your network. Only turn this on in a trusted network.
-          </p>
-        </div>
-        <div class="row between">
+      <section class="panel" role="tabpanel" id="panel-locations" aria-labelledby="tab-locations" hidden>
+        <div class="panel-head">
           <div>
-            <h2>2. Turn on Remote Access</h2>
-            <p class="hint" id="enable-hint">Starting the server asks for your Mac password.</p>
+            <h2>Shared locations</h2>
+            <p class="hint">Browsers can only reach folders that are checked here.</p>
           </div>
-          <label class="switch">
-            <input id="remote-enabled" type="checkbox" />
-            <span class="slider" aria-hidden="true"></span>
-            <span class="switch-label" id="remote-enabled-label">Off</span>
-          </label>
         </div>
-        <div class="urls" id="remote-urls" hidden></div>
-        <p class="status-text error" id="enable-error" role="alert" hidden></p>
-      </section>
-
-      <section class="card" id="card-scope">
-        <h2>3. Shared locations</h2>
         <label class="check full-disk">
           <input id="scope-full-disk" type="checkbox" />
           <span>
@@ -79,26 +99,29 @@
         </div>
       </section>
 
-      <section class="card" id="card-devices">
-        <div class="row between">
-          <h2>4. Connected devices</h2>
+      <section class="panel" role="tabpanel" id="panel-devices" aria-labelledby="tab-devices" hidden>
+        <div class="panel-head">
+          <div>
+            <h2>Connected devices</h2>
+            <p class="hint">Every browser that has signed in. Block a device to sign it out and stop it from opening Folio until you unblock it.</p>
+          </div>
           <span class="status-text" id="devices-count" role="status"></span>
         </div>
-        <p class="hint">Every browser that has signed in appears here. Block a device to sign it out and stop it from opening Folio until you unblock it.</p>
         <ul class="folder-list" id="device-list" aria-label="Connected devices"></ul>
       </section>
 
-      <section class="card" id="card-history">
-        <div class="row between">
-          <h2>5. Activity history</h2>
-          <span class="status-text" id="history-count" role="status"></span>
-        </div>
-        <p class="hint">What browsers did while connected: sign-ins, opened folders, uploads, moves and deletes. Each sign-in is grouped with its address.</p>
-        <div class="row between">
-          <span class="status-text error" id="history-error" role="alert"></span>
+      <section class="panel" role="tabpanel" id="panel-activity" aria-labelledby="tab-activity" hidden>
+        <div class="panel-head">
+          <div>
+            <h2>Activity history</h2>
+            <p class="hint">Sign-ins, opened folders, uploads, moves and deletes, grouped by address. Clearing asks for your Mac admin password.</p>
+          </div>
           <button type="button" class="btn" id="btn-clear-history">Clear history</button>
         </div>
-        <p class="hint">Clearing asks for your Mac admin password.</p>
+        <div class="row between">
+          <span class="status-text" id="history-count" role="status"></span>
+          <span class="status-text error" id="history-error" role="alert"></span>
+        </div>
         <ul class="folder-list history-list" id="history-list" aria-label="Activity history"></ul>
       </section>
     </main>
